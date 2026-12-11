@@ -46,14 +46,17 @@ from .analysis import (
     delete_analyses,
     generate_analyses,
 )
+from . import url_import
 from .settings_store import load_ai_config
 
 logger = logging.getLogger(__name__)
 
 PROCESS_TIMEOUT_S = 30 * 60
 STAGE_RANGES: dict[str, tuple[int, int]] = {
-    Stage.PREPARING: (0, 8),
-    Stage.TRANSCRIBING: (8, 55),
+    # v1.1: URL imports download media first; the range is skipped for uploads.
+    Stage.DOWNLOADING: (0, 10),
+    Stage.PREPARING: (10, 20),
+    Stage.TRANSCRIBING: (20, 55),
     Stage.ANALYZING: (55, 88),
     Stage.EMBEDDING: (88, 96),
     Stage.FINALIZING: (96, 100),
@@ -383,7 +386,128 @@ def _wav_duration_ms(path: Path) -> int:
         return 0
 
 
-def _prepare(recording_id: int, progress: Callable[[int], None], check_cancel: Callable[[], bool]) -> None:
+def _download_url_source(
+    recording_id: int,
+    job_id: int,
+    check_cancel: Callable[[], bool],
+) -> None:
+    """Download a URL-imported recording's media into its storage (v1.1).
+
+    Called at the start of the prepare stage once, before probing/transcoding.
+    The original file is written exactly like an upload so every later stage
+    (transcode, scenes, ASR, playback/download endpoints) works unchanged.
+    """
+    with SessionLocal() as db:
+        recording = db.get(Recording, recording_id)
+        if recording is None or recording.source != "url" or not (recording.source_url or "").strip():
+            return
+        storage_dir = recording.storage_dir
+        source_url = str(recording.source_url or "").strip()
+        source_filename = recording.original_filename
+        source_ext = recording.original_ext
+        import_meta = url_import.read_source_meta(recording.source_meta)
+        audio_only = bool(import_meta.get("audio_only"))
+
+    from ..core.storage_backend import (
+        get_storage as _get_storage,
+        original_key as _original_key,
+        recording_original_key as _recording_original_key,
+    )
+
+    try:
+        backend = _get_storage()
+        is_remote = getattr(backend, "name", "local") == "s3"
+    except Exception:  # noqa: BLE001 - storage problems surface as a friendly media error
+        backend = None
+        is_remote = False
+
+    # Already downloaded (retry / reprocess): keep the existing file.
+    already = False
+    if is_remote and backend is not None:
+        try:
+            already = bool(_recording_original_key(backend, storage_dir, source_ext))
+        except Exception:  # noqa: BLE001 - treat as missing and re-download
+            already = False
+    else:
+        with SessionLocal() as db:
+            recording = db.get(Recording, recording_id)
+            directory = _recording_dir(recording) if recording is not None else None
+        already = bool(directory and _find_source(source_filename, source_ext, directory))
+    if already:
+        logger.info("recording %s: URL source already downloaded", recording_id)
+        return
+
+    work_dir = Path(tempfile.mkdtemp(prefix=f"url-import-{recording_id}-", dir=_tmp_root()))
+    downloader = _Progress(recording_id, job_id, Stage.DOWNLOADING)
+    _set_stage(recording_id, job_id, Stage.DOWNLOADING, 0)
+    try:
+        result = url_import.download(
+            source_url,
+            work_dir,
+            audio_only=audio_only,
+            on_progress=downloader,
+            check_cancel=check_cancel,
+        )
+        if check_cancel():
+            raise AnalysisCancelled()
+        if is_remote and backend is not None:
+            key = _original_key(storage_dir, result.filename, result.ext)
+            backend.save_file(result.path, key, content_type=result.mime_type or "application/octet-stream")
+        else:
+            with SessionLocal() as db:
+                recording = db.get(Recording, recording_id)
+                directory = _recording_dir(recording) if recording is not None else None
+            if directory is None:
+                raise media.MediaError("录音目录不存在，无法保存下载的文件")
+            directory.mkdir(parents=True, exist_ok=True)
+            for stale in directory.glob("original.*"):
+                stale.unlink(missing_ok=True)
+            target = directory / f"original{result.ext}"
+            shutil.move(str(result.path), str(target))
+        with SessionLocal() as db:
+            recording = db.get(Recording, recording_id)
+            if recording is not None:
+                recording.original_filename = result.filename or recording.original_filename
+                recording.original_ext = result.ext or recording.original_ext
+                if result.mime_type:
+                    recording.mime_type = result.mime_type
+                if result.media_type:
+                    recording.media_type = result.media_type
+                if result.size_bytes:
+                    recording.size_bytes = int(result.size_bytes)
+                if result.duration_ms:
+                    recording.duration_ms = int(result.duration_ms)
+                if not (recording.title or "").strip() or recording.title in ("未命名录音", "链接导入"):
+                    recording.title = (result.title or recording.title or "链接导入")[:255]
+                meta = url_import.source_meta_json(result, extra={"audio_only": audio_only})
+                if meta:
+                    recording.source_meta = meta
+                db.commit()
+        logger.info(
+            "recording %s: URL import downloaded %s (%s bytes, provider=%s)",
+            recording_id,
+            result.filename,
+            result.size_bytes,
+            result.provider,
+        )
+    finally:
+        url_import.cleanup_work_dir(work_dir)
+
+
+def _tmp_root() -> Path:
+    root = settings.data_path / "tmp"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def _prepare(
+    recording_id: int,
+    progress: Callable[[int], None],
+    check_cancel: Callable[[], bool],
+    job_id: int = 0,
+) -> None:
+    # v1.1: URL imports fetch their media here (queued job, never the API request).
+    _download_url_source(recording_id, job_id, check_cancel)
     with SessionLocal() as db:
         recording = db.get(Recording, recording_id)
         if recording is None:
@@ -841,6 +965,8 @@ def _finalize(recording_id: int, job_id: int) -> None:
 def _friendly_error(exc: BaseException) -> str:
     if isinstance(exc, ProviderError):
         return exc.message
+    if isinstance(exc, url_import.UrlImportError):
+        return str(exc)
     if isinstance(exc, (media.MediaError, AnalysisError, storage.StorageError)):
         return str(exc)
     return f"处理失败（{type(exc).__name__}）：{str(exc)[:300]}"
@@ -864,7 +990,7 @@ async def _run(recording_id: int, from_: str) -> None:
                 return
             progress = _Progress(recording_id, job_id, Stage.PREPARING)
             _set_stage(recording_id, job_id, Stage.PREPARING, 0)
-            _prepare(recording_id, progress, check_cancel)
+            _prepare(recording_id, progress, check_cancel, job_id)
             if check_cancel():
                 _mark_cancelled(recording_id, job_id)
                 return

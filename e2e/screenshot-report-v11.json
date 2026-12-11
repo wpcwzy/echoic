@@ -1,0 +1,158 @@
+{
+  "baseUrl": "http://127.0.0.1:8113",
+  "disabledBaseUrl": "http://127.0.0.1:8114",
+  "fixtureBase": "http://127.0.0.1:18082",
+  "viewport": {
+    "width": 1680,
+    "height": 1050
+  },
+  "mobileViewport": {
+    "width": 390,
+    "height": 844
+  },
+  "importedRecordingId": 12,
+  "savedShots": [
+    {
+      "filename": "01-library-import-entry-light.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/01-library-import-entry-light.png",
+      "note": "资料库 · 从链接导入入口（浅色）"
+    },
+    {
+      "filename": "02-import-dialog-empty.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/02-import-dialog-empty.png",
+      "note": "导入弹窗 · 空状态"
+    },
+    {
+      "filename": "03-import-dialog-preview.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/03-import-dialog-preview.png",
+      "note": "导入弹窗 · 直链预览（标题/直链标签）"
+    },
+    {
+      "filename": "04-import-dialog-error.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/04-import-dialog-error.png",
+      "note": "导入弹窗 · 非法链接错误提示"
+    },
+    {
+      "filename": "05-import-dialog-dark.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/05-import-dialog-dark.png",
+      "note": "导入弹窗 · 直链预览（深色）"
+    },
+    {
+      "filename": "07-detail-downloading.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/07-detail-downloading.png",
+      "note": "录音详情 · 正在从链接下载媒体（downloading 阶段）"
+    },
+    {
+      "filename": "09-detail-ready-imported.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/09-detail-ready-imported.png",
+      "note": "录音详情 · 链接导入完成（ready）"
+    },
+    {
+      "filename": "08-detail-source-link.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/08-detail-source-link.png",
+      "note": "录音详情 · 来源链接提示（导入溯源）"
+    },
+    {
+      "filename": "06-import-dialog-disabled.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/06-import-dialog-disabled.png",
+      "note": "导入弹窗 · 管理员关闭链接导入（disabled）"
+    },
+    {
+      "filename": "10-mobile-library-import-entry.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/10-mobile-library-import-entry.png",
+      "note": "移动端资料库 · 从链接导入入口（390×844，已修复换行）"
+    },
+    {
+      "filename": "11-mobile-import-dialog.png",
+      "path": "/home/wpcwzy/echoic/docs/screenshots/v1.1.0/11-mobile-import-dialog.png",
+      "note": "移动端导入弹窗 · 直链预览（390×844）"
+    }
+  ],
+  "behaviorChecks": [
+    {
+      "name": "import-preview-direct",
+      "detail": "URL=http://127.0.0.1:18082/sample-8s.wav 标题/直链标签可见"
+    },
+    {
+      "name": "import-dialog-invalid-url",
+      "detail": "请输入有效的 http/https 链接"
+    },
+    {
+      "name": "detail-downloading",
+      "detail": "recording_id=12 downloading 阶段无媒体错误、audio 未挂载"
+    },
+    {
+      "name": "detail-ready-player",
+      "detail": "recording_id=12 ready 后 audio readyState=4 duration=40s 播放中=true t=0s"
+    },
+    {
+      "name": "detail-imported-ready",
+      "detail": "recording_id=12 status=ready"
+    },
+    {
+      "name": "detail-source-link",
+      "detail": "tooltip: 本次会议共 2 位发言人参与，围绕建议、方案、测试、确认等主题展开讨论，转录稿共 8 个发言片段。 录音时间：2026-12-11 04:30 归属：管理员 来源：127.0.0.1 "
+    },
+    {
+      "name": "import-dialog-disabled",
+      "detail": "关闭状态显示警告且无导入按钮"
+    },
+    {
+      "name": "mobile-hero-wrap",
+      "detail": "3 按钮 2 行，rowScroll=362/362，lastRight=376≤390"
+    }
+  ],
+  "themeChecks": [
+    {
+      "page": "library-light",
+      "expected": "light",
+      "dataTheme": "light",
+      "stored": "light",
+      "bodyLum": 0.9641552941176472
+    },
+    {
+      "page": "import-dialog-dark",
+      "expected": "dark",
+      "dataTheme": "dark",
+      "stored": "dark",
+      "bodyLum": 0.06613176470588235
+    }
+  ],
+  "consoleErrors": [
+    {
+      "page": "admin",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "page": "admin",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "page": "admin",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "page": "disabled",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "page": "mobile",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "page": "admin",
+      "url": "http://127.0.0.1:8113/api/recordings/12/media",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "page": "admin",
+      "url": "http://127.0.0.1:8113/api/recordings/12/media",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "overflowIssues": [],
+  "warnings": []
+}

@@ -11,7 +11,7 @@
 > Upload a file or record from the browser, and get a **transcript, AI minutes, viewpoint tree & mind map, chapters, key insights, action items and AI Q&A** — with all data staying on your own server.
 
 - Positioning: what paperless-ngx is to paper documents, **Echoic is to recordings**
-- Version: **v1.0.4** — production-ready P1: multi-user collaboration, dark theme, trash/batch, object storage, live captions GA, vector/hybrid search (numpy / sqlite-vec / pgvector / Qdrant), PWA, video playback & scene extraction, audit logs, auto descriptions (CI/CD + multi-arch GHCR images)
+- Version: **v1.1.0** — production-ready P1: multi-user collaboration, dark theme, trash/batch, object storage, live captions GA, vector/hybrid search (numpy / sqlite-vec / pgvector / Qdrant), PWA, video playback & scene extraction, audit logs, auto descriptions (CI/CD + multi-arch GHCR images)
 - License: MIT
 
 ## 📸 Screenshots
@@ -60,6 +60,16 @@
 |---|---|
 | ![Public bar](docs/screenshots/v1.0.3/05-public-share-bar.png) | ![Mobile bar](docs/screenshots/v1.0.3/06-mobile-audio-bar.png) |
 
+**v1.1 import from URL**
+
+| Library · import entry | Link preview (title/duration/provider) |
+|---|---|
+| ![Import entry](docs/screenshots/v1.1.0/01-library-import-entry-light.png) | ![Import preview](docs/screenshots/v1.1.0/03-import-dialog-preview.png) |
+
+| Downloading stage | Source link on the recording |
+|---|---|
+| ![Downloading](docs/screenshots/v1.1.0/07-detail-downloading.png) | ![Source link](docs/screenshots/v1.1.0/08-detail-source-link.png) |
+
 **v0.2 collaboration & sharing**
 
 | User & role management | Create a share link |
@@ -77,6 +87,7 @@
 | Capability | Details |
 |---|---|
 | 🎙 Browser recording + upload | Record directly from the microphone (timer / pause / level meter); supports mp3/wav/m4a/aac/ogg/webm/mp4/mov/mkv up to 2 GB per file |
+| 🔗 Import from URL | Paste a direct audio/video file URL, or a YouTube/Bilibili/other site link downloaded by **yt-dlp** (best video+audio or audio-only); metadata preview (title/duration/thumbnail), size/time limits, SSRF guard and Netscape-cookie support for login-required sites |
 | 📝 Speech-to-text | Plug-and-play providers: Alibaba Cloud DashScope / OpenAI-compatible Whisper / Mock; transcript with speaker labels and timestamps, renameable and editable |
 | 🧠 AI minutes | Markdown summary + key conclusions + decisions + action items; automatic JSON/schema repair + graceful fallback, partial-analysis warning and one-click AI-only retry |
 | 🌳 Viewpoint forest & mind map | Long meetings are distilled into multiple independent topic trees (a "forest"), each rendered with its own branches; interactive mind map; click any node to seek in the recording |
@@ -217,16 +228,17 @@ docker pull ghcr.io/wpcwzy/echoic:latest
 
 ---
 
-## ✅ Verification (v1.0.0)
+## ✅ Verification (v1.1.0)
 
 | Item | Result | Evidence |
 |---|---|---|
 | GitHub Actions CI | **Passing**: backend pytest + frontend tsc/vite build; PR also validates the amd64 image build | [CI runs](https://github.com/wpcwzy/echoic/actions/workflows/ci.yml) |
 | Multi-arch image publish | **Succeeded**: linux/amd64 + linux/arm64 pushed to GHCR (`latest` / `sha-*`; semver tags on releases) | [Publish runs](https://github.com/wpcwzy/echoic/actions/workflows/docker-publish.yml) · [GHCR package](https://github.com/wpcwzy/echoic/pkgs/container/echoic) |
-| Backend tests | **514 passed, 4 skipped** (465 baseline + Qdrant 14 + video scenes 19 + audit 16; 4 skips are env-gated pgvector staging tests); includes moto S3 and real-Qdrant smoke coverage | `cd backend && .venv/bin/pytest -q` |
+| Backend tests | **543 passed, 4 skipped** (baseline + Qdrant 14 + video scenes 19 + audit 16 + URL import 29; 4 skips are env-gated pgvector staging tests); includes moto S3 and real-Qdrant smoke coverage | `cd backend && .venv/bin/pytest -q` |
 | Frontend build | **Passing** (`tsc --noEmit` clean; ~627 KB JS + 24 KB CSS gzipped) | `cd frontend && npm run build` |
-| End-to-end smoke | v0.1 **30/30** + v0.2 **34/34** + v0.3 **34/34** + v0.3.10 **23/23** + v1.0 **43/43 PASS**: trash/batch, live mock/reconnect, storage, vector, video scenes, audit logs, registration/profile, sharing | [`e2e/REPORT-v1.0.md`](e2e/REPORT-v1.0.md) |
-| UI screenshot audit | v0.1 6/6 + v0.2 7/7 + v0.3 8/8 + v1.0 16/16 (video scenes, sticky video, audit, share, public video, mobile; light/dark); no overflow/uncaught errors/5xx | [`docs/screenshots/v1.0/`](docs/screenshots/v1.0/) |
+| End-to-end smoke | v0.1 **30/30** + v0.2 **34/34** + v0.3 **34/34** + v0.3.10 **23/23** + v1.0 **43/43** + v1.1 **24/24 PASS**: trash/batch, live, storage, vector, video scenes, audit, registration, sharing, URL import (direct + site-link 503 + negatives) | [`e2e/REPORT-v1.1.0.md`](e2e/REPORT-v1.1.0.md) |
+| UI screenshot audit | v0.1 6/6 + v0.2 7/7 + v0.3 8/8 + v1.0 16/16 + v1.1 11/11 (import dialog states, mobile, dark); no overflow/uncaught errors/5xx | [`docs/screenshots/v1.1.0/`](docs/screenshots/v1.1.0/) |
+| URL import | 29 backend tests + offline e2e (local HTTP direct, HTML-masquerade failure, protocol negatives, site-link 503); real Bilibili import verified (metadata + audio-only m4a → ready) | [`e2e/REPORT-v1.1.0.md`](e2e/REPORT-v1.1.0.md) |
 | Qdrant backend / pgvector staging | Real Qdrant v1.20.0: status backend=qdrant, reindex/search/ACL OK; real PostgreSQL 16 + pgvector 0.8.7 staging test **4 passed** (also in CI) | [`e2e/REPORT-v1.0.md`](e2e/REPORT-v1.0.md) |
 | Real DashScope live soak | **PASS**: 60 min, 0 provider errors/reconnects, 35998 frames, 61 finals, RSS peak 52 MiB | [`e2e/soak-live-v1.0.json`](e2e/soak-live-v1.0.json) |
 | Object storage | Unit + moto tests for local/S3 backends, media proxy and migration CLI; end-to-end S3 upload → pipeline → media Range covered by pytest | `pytest tests/test_storage_*.py` |
@@ -332,6 +344,10 @@ Everything is configurable through `ECHOIC_*` environment variables or `.env` (s
 - [x] Admin audit logs (auth/users/recordings/shares/settings/tags, filters/pagination, secret redaction)
 - [x] Self-service registration page + member profile/password page
 - [x] Mobile-installable PWA, video playback with automatic H.264/AAC transcoding
+
+### v1.1.0 (shipped)
+
+- [x] Import from URL: direct media links and YouTube/Bilibili/site links via yt-dlp, with metadata preview, audio-only option and SSRF/size/time guards
 
 ### Later (v1.x)
 

@@ -942,6 +942,13 @@ ECHOIC_DATA_DIR=/tmp/echoic-e2e ECHOIC_DEMO_SEED=true ECHOIC_SECRET_KEY=e2e-secr
 | v1.0 pgvector：CI `pgvector-staging` job 失败 | 先看是「服务未就绪/镜像缺 vector 扩展」还是测试断言失败；service 必须为 `pgvector/pgvector:pg16`、`POSTGRES_USER=echoic`（超级用户，供 `CREATE EXTENSION`）；本地按 §12.5 复现（无 Docker 时以 CI 为准） |
 | v1.0 视频：没有分镜条 / 分镜为空 | 确认是视频录音且 `ECHOIC_SCENE_DETECTION_ENABLED=true`；抽取是 best-effort（失败仅 warning，不影响处理）；重新处理该录音会重抽；可调低 `ECHOIC_SCENE_THRESHOLD`（更敏感）或调大 `ECHOIC_SCENE_MAX` |
 | v1.0 审计：页面/API 没有记录 | 确认用管理员账号（接口 admin-only）；审计是 best-effort 且只记录写操作（GET 不记录）；登录/上传/删除/设置等操作后刷新查看；`GET /api/system/audit-logs` 支持按 action/target_type 过滤 |
+| v1.1 链接导入：导入报「服务器未安装 yt-dlp」/ `features.url_import.ytdlp_available=false` | 官方镜像已内置 yt-dlp；源码部署执行 `pip install -r backend/requirements.txt`（含 `yt-dlp`）；确认 `ECHOIC_YTDLP_PATH`（默认 `yt-dlp`）指向可执行文件：`yt-dlp --version`。直链导入不依赖 yt-dlp，仍可正常使用 |
+| v1.1 链接导入：站点返回 403 / 需要登录 / Bot 校验 | 该站点要求登录或风控：在浏览器导出 Netscape 格式 `cookies.txt`，配置 `ECHOIC_URL_IMPORT_COOKIES_FILE`（容器内路径，建议只读挂载、权限 600）；仍有 403 多为防盗链/地区限制，换直链或放弃该站点；请遵守站点 ToS |
+| v1.1 链接导入：yt-dlp 报 unsupported URL / 站点不可用 | 粘贴的是站点页面而不是受支持平台的视频页；直链请使用媒体文件地址（扩展名 mp3/mp4 等）；平台改版可尝试升级镜像内 yt-dlp（重建镜像 `docker compose build --pull`） |
+| v1.1 链接导入：下载/解析超时 | 调大 `ECHOIC_URL_IMPORT_TIMEOUT_SEC`（下载）与 `ECHOIC_URL_IMPORT_PREVIEW_TIMEOUT_SEC`（预览）；检查容器出站网络/DNS；需要代理时配置 `ECHOIC_URL_IMPORT_PROXY`（链接导入专用，不继承全局代理环境变量） |
+| v1.1 链接导入：提示「文件超过大小限制」 | 默认 `ECHOIC_URL_IMPORT_MAX_MB=2048`；调大后重启服务（注意磁盘容量与转写/分析耗时） |
+| v1.1 链接导入：直链导入失败且提示「该链接返回的是网页而不是音视频文件」 | 粘贴的 URL 是网页或需要登录的下载页，不是媒体文件本体；换用真实媒体直链或受支持站点的视频页链接 |
+| v1.1 链接导入：提示「该链接指向内网/本机地址，已按安全策略拒绝」 | 默认开启 SSRF 防护（`ECHOIC_URL_IMPORT_ALLOW_PRIVATE=false`）。仅内网/本地验收确需导入时改为 `true` 并重启，同时评估内网暴露风险；生产不建议开启 |
 | v1.0 实时长稳：soak 退出码 1/2 | 退出码 1=跑满但出现 provider 错误/重连（看报告 `provider_errors/drops`，多为网络/配额）；2=未开始或不可恢复（Key 缺失、首次连接失败、音频/ffmpeg 问题）；0 才是 60 分钟通过证据。报告在 `e2e/` 或 `.cache/`，见 §11.4 |
 | 登录 429 | 登录限速 5 次/分钟/IP；等待 1 分钟，或确认反向代理传递了真实 `X-Forwarded-For` |
 | Qdrant 状态退化为 numpy | 确认 `ECHOIC_QDRANT_URL` 可达、API Key 正确；v1.0.1 起 Qdrant 客户端不继承全局代理（`trust_env=False`）并包含 `httpx[socks]`，若仍需经代理访问请直接配置可用的 Qdrant 内网/反代地址 |
@@ -980,6 +987,9 @@ docker stats echoic                           # 资源占用
 - [ ] v0.3 向量检索：Embedding API Key 同样加密存储与掩码显示；更换 Embedding 模型/维度后需全量 reindex（旧向量会被判定 stale）。
 - [ ] v1.0 Qdrant（如启用）：设置强随机 `ECHOIC_QDRANT_API_KEY`，不要无鉴权暴露 6333/6334 到公网（compose 默认仅绑定 127.0.0.1）；
 - [ ] v1.0 审计日志：属于敏感数据（操作者/IP/动作），仅管理员可读，随数据库备份加密保管，按合规要求制定保留/清理策略。
+- [ ] v1.1 链接导入：默认保持 `ECHOIC_URL_IMPORT_ALLOW_PRIVATE=false`（SSRF 防护，禁止探测内网）；仅在可信环境下临时放开；
+- [ ] v1.1 链接导入：cookies.txt 含账号凭据，权限 600、只读挂载、不要提交到 git/镜像；按需设置 `ECHOIC_URL_IMPORT_MAX_MB`/超时防资源滥用；
+- [ ] v1.1 链接导入：仅下载你拥有版权或已获授权的内容，遵守目标站点服务条款与当地法律；不要用它绕过 DRM/付费墙。
 
 ---
 
@@ -1018,6 +1028,10 @@ Stage 2  python:3.12-slim    runtime
 
 - 入口脚本负责：数据目录可写校验、可选等待数据库、`exec` 主进程（信号直达）；
 - v0.3.0 镜像内已包含 `boto3`（S3 对象存储）与 numpy 等依赖，无需额外构建参数；MinIO 为独立 compose profile，不进入 Echoic 镜像；
+- **v1.1 起镜像内置 `yt-dlp`**（链接导入站点视频用；纯 Python 包，`pip install -r backend/requirements.txt` 安装）。
+  Dockerfile 在 pip 安装后执行 `RUN yt-dlp --version` 作为**构建期断言**（缺可执行文件即构建失败，避免发布坏镜像）；
+  该包解压后约 **25 MiB**（site-packages，随版本略有浮动），无需新增 apt 包（站点下载复用镜像内 ffmpeg），
+  纯 Python 依赖对 amd64/arm64 多架构无影响。实际镜像层体积增量以 CI 构建结果为准；
 - 可自定义构建参数：`NODE_VERSION`、`PYTHON_VERSION`、`NPM_REGISTRY`、`PIP_INDEX_URL`；
 - 镜像内以非 root（uid 1000）运行；bind mount 宿主机目录时需 `sudo chown -R 1000:1000 <目录>`；
 - 本仓库开发机无 Docker CLI，本地未运行过容器；但官方镜像已由 GitHub Actions 在真实 Docker 环境**成功构建并推送 GHCR**（多架构），首次 Actions 运行记录见 GitHub Actions 页面。
@@ -1061,8 +1075,131 @@ curl -fsS -b /tmp/echoic.cookie http://localhost:8000/api/vector/status | python
 #    实时 60 分钟长稳（需真实 Key 与音频，非 CI；见 §11.4）
 # backend/.venv/bin/python scripts/soak_live.py --minutes 60 --audio /path/to/real.wav --out e2e/soak-live.json
 
-# 6) 完整自动化验收（本地环境）
-./scripts/verify.sh            # 依赖齐全时包含 e2e/smoke.py / smoke_v02.py
+# 6) v1.1 链接导入自检
+#    能力（enabled / ytdlp_available / max_mb）
+curl -fsS -b /tmp/echoic.cookie http://localhost:8000/api/system/features | python3 -m json.tool
+#    预览（站点链接需要 yt-dlp + 外网；直链可用任意 http 媒体地址）
+curl -fsS -b /tmp/echoic.cookie -X POST http://localhost:8000/api/recordings/import/preview \
+  -H 'Content-Type: application/json' -d '{"url":"https://www.bilibili.com/video/BV1GJ411x7h7"}' | python3 -m json.tool
+#    端到端离线用例（本地 http fixture，不依赖外网；需服务 ECHOIC_URL_IMPORT_ALLOW_PRIVATE=true）
+backend/.venv/bin/python e2e/smoke_v11.py --base-url http://127.0.0.1:8000
+
+# 7) 完整自动化验收（本地环境）
+./scripts/verify.sh            # 依赖齐全时依次运行 e2e/smoke*.py（含 v1.1 链接导入）
 ```
 
 详细端到端用例与截图见 `e2e/REPORT.md`、`docs/screenshots/`。
+
+---
+
+## 19. 链接导入（URL import，v1.1）
+
+> 入口：「资料库 → 上传录音/导入 → 从链接导入」，或 API `POST /api/recordings/import`。
+> 支持两类来源：**直链媒体文件**（mp3/wav/m4a/flac/mp4/mov/webm 等）与 **站点视频页**
+> （YouTube / Bilibili / Vimeo / SoundCloud 等 yt-dlp 支持的站点，由 yt-dlp 解析与下载）。
+> 导入是**后台任务**：接口立即返回 `queued/downloading`，媒体在 worker 的 prepare 阶段下载，
+> 不阻塞 API；完成下载后与上传录音走完全相同的转码/转写/分析/向量流程，并在录音上保留
+> `source=url` / `source_url` 溯源字段。
+
+### 19.1 配置项
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `ECHOIC_URL_IMPORT_ENABLED` | `true` | 总开关；`false` 时服务端禁用（接口 403 `IMPORT_DISABLED`），前端入口自动隐藏 |
+| `ECHOIC_URL_IMPORT_TIMEOUT_SEC` | `1800` | 单个导入任务的下载超时（秒；大文件/慢站点可调大） |
+| `ECHOIC_URL_IMPORT_PREVIEW_TIMEOUT_SEC` | `60` | 站点链接「预览」超时（yt-dlp 读取标题/时长/封面，不下载媒体） |
+| `ECHOIC_URL_IMPORT_MAX_MB` | `2048` | 单文件/单视频大小上限（MB）；直链按 Content-Length + 流式累计双重校验 |
+| `ECHOIC_URL_IMPORT_ALLOW_PRIVATE` | `false` | **SSRF 防护**：默认拒绝指向 127.0.0.1/内网/链路本地/保留地址的直链；仅可信内网验收才放开 |
+| `ECHOIC_YTDLP_PATH` | `yt-dlp` | yt-dlp 可执行文件路径（官方镜像已内置；源码部署见下） |
+| `ECHOIC_URL_IMPORT_COOKIES_FILE` | 空 | 需要登录站点的 Netscape 格式 `cookies.txt` 路径（容器内路径；含账号凭据，权限 600） |
+| `ECHOIC_URL_IMPORT_PROXY` | 空 | 链接导入专用代理（如 `http://127.0.0.1:7890`、`socks5://127.0.0.1:7890`）；留空=直连，**不继承**全局代理环境变量 |
+
+> 提示：`ECHOIC_URL_IMPORT_PREVIEW_TIMEOUT_SEC` 为 v1.1 高级项，默认 60s，通常无需修改。
+
+### 19.2 部署：yt-dlp 与 ffmpeg
+
+- **官方镜像**：v1.1 起已内置 `yt-dlp`（Dockerfile 构建期执行 `RUN yt-dlp --version` 断言，
+  缺可执行文件会直接构建失败）；站点下载复用镜像内已有的 `ffmpeg`，**无需额外 apt 包或构建参数**；
+- **源码 / 本机部署**：`pip install -r backend/requirements.txt`（含 `yt-dlp`）；确认：
+  ```bash
+  yt-dlp --version     # 若不在 PATH，可用 ECHOIC_YTDLP_PATH 指向绝对路径
+  ffmpeg -version
+  ```
+- 验证能力：登录后 `GET /api/system/features` → `url_import: {enabled, ytdlp_available, max_mb}`；
+  `ytdlp_available=false` 时直链导入仍可用，但 YouTube/Bilibili 等站点链接会返回
+  `503 YTDLP_UNAVAILABLE`；
+- **升级 yt-dlp**：站点策略经常变化，遇到解析失败可重建镜像（`docker compose build --pull`）或升级
+  `backend/requirements.txt` 中 `yt-dlp` 的版本下限后重新构建。
+
+### 19.3 需要登录的站点（cookies.txt）
+
+1. 在已登录目标站点的浏览器中导出 **Netscape 格式** `cookies.txt`
+   （常见浏览器扩展如 “Get cookies.txt LOCALLY”；注意不要把浏览器所有站点 Cookie 暴露给服务器）；
+2. 放到服务器并只读挂载/限制权限，例如：
+   ```yaml
+   # docker-compose.override.yml（示例）
+   services:
+     echoic:
+       volumes:
+         - ./secrets/cookies.txt:/run/secrets/cookies.txt:ro
+   ```
+3. 在 `.env` 设置 `ECHOIC_URL_IMPORT_COOKIES_FILE=/run/secrets/cookies.txt` 并重启；
+4. 该文件包含账号登录凭据：权限建议 `chmod 600`，不要提交 git、不要打进镜像、不要分享；
+   失效后重新导出。使用 Cookie 下载内容仍需遵守站点服务条款与账号权限范围。
+
+### 19.4 代理与网络
+
+- `ECHOIC_URL_IMPORT_PROXY` 仅作用于链接导入（直链 HTTP 与 yt-dlp 下载）；
+- v1.0.1 起 Qdrant 等组件不继承全局代理；链接导入同样**默认忽略** `HTTP(S)_PROXY/ALL_PROXY`，
+  避免无意义代理导致内网直链失败——需要代理时显式配置该变量；
+- 容器内访问宿主机上的媒体服务：Linux 用 `--add-host=host.docker.internal:host-gateway` 或在 compose 中
+  连接同一网络；Kubernetes/多容器用服务名。此时通常需要 `ECHOIC_URL_IMPORT_ALLOW_PRIVATE=true`（见安全说明）。
+
+### 19.5 API 与错误码
+
+| 接口 | 说明 |
+|---|---|
+| `POST /api/recordings/import/preview` | 预览（需登录）：`{url, audio_only?}` → `{url,provider,title,uploader,duration_ms,thumbnail,direct,audio_only_supported,warning}`；不下载媒体 |
+| `POST /api/recordings/import` | 导入（需登录）：`{url, title?, audio_only?, language?, tag_ids?}` → `201 RecordingSummary`（`status=queued`、`stage=downloading`、`source=url`、`source_url`）；worker 下载完成后自动进入转码/转写/分析 |
+| `GET /api/system/features` | `url_import: {enabled, ytdlp_available, max_mb}`（前端据此隐藏/禁用入口） |
+
+常见错误码：
+
+| 错误码 | 场景 |
+|---|---|
+| `VALIDATION_ERROR` | 链接为空/超长/含空格或账号密码/非 http(s) 协议（400） |
+| `PRIVATE_ADDRESS_BLOCKED` | 直链指向本机/内网地址且未开启 `ALLOW_PRIVATE`（400） |
+| `YTDLP_UNAVAILABLE` | 站点链接但服务器未安装 yt-dlp（503；直链不受影响） |
+| `URL_UNREACHABLE` / `URL_DOWNLOAD_FAILED` | 链接不可达/HTTP 错误 |
+| `URL_METADATA_FAILED` | 站点预览失败（需 Cookie/被风控/平台变更） |
+| `URL_IMPORT_HTML` | 直链返回网页而非媒体文件 |
+| `IMPORT_TOO_LARGE` | 超过 `ECHOIC_URL_IMPORT_MAX_MB` |
+| `URL_TIMEOUT` | 预览/下载超时 |
+| `CANCELLED` | 用户在任务排队/下载中取消 |
+| `IMPORT_DISABLED` | `ECHOIC_URL_IMPORT_ENABLED=false` 时调用接口（403） |
+
+导入会写入审计日志动作 `recording.import_url`（含链接、provider、audio_only、标题；管理员可在审计页查看）。
+
+### 19.6 使用限制与资源占用
+
+- 站点下载默认选择**最佳视频+音频**（mp4），`audio_only=true` 时仅取音频（m4a，体积更小）；
+- 下载在 worker 中进行，长视频会占用磁盘（临时目录 `<data>/tmp`）与网络带宽，处理完成后按正常管线转码/转写；
+- 单次导入上限由 `ECHOIC_URL_IMPORT_MAX_MB` 与 `ECHOIC_URL_IMPORT_TIMEOUT_SEC` 控制；批量导入请分批进行；
+- 导入内容与上传录音一样支持播放（视频自动转码浏览器兼容的 `playback.mp4`）、转录、AI 纪要、分享、删除/回收站。
+
+### 19.7 安全与合规（务必阅读）
+
+- **SSRF**：默认 `ECHOIC_URL_IMPORT_ALLOW_PRIVATE=false`，只允许公网 http(s) 媒体地址；开启后服务器可访问内网，
+  请只在可信内网/本地验收时临时打开，并配合防火墙限制服务端可达范围；
+- **版权/ToS**：仅导入你拥有版权、已获授权或平台允许下载的内容；遵守目标站点服务条款、robots/反爬规则与当地法律；
+  **不要**用于绕过 DRM、付费墙、会员限制或大规模抓取；
+- **凭据**：cookies.txt 等同账号密码，按最小权限保管（见 §19.3）；
+- **资源限制**：结合 `ECHOIC_URL_IMPORT_MAX_MB`/超时/磁盘水位监控，避免被用作大文件下载器；
+- **审计**：导入动作写入审计日志 `recording.import_url`，便于追责。
+
+### 19.8 离线验收
+
+`e2e/smoke_v11.py` 使用**本地 HTTP fixture**（`127.0.0.1` 随机端口 + 脚本内生成 wav/mp4/HTML 伪装文件），
+不访问外部网络，覆盖：预览、直链音频/视频导入到 ready、转录/分析/媒体 Range、协议/空值/HTML 伪装负例、
+yt-dlp 不可用时的站点链接 503、审计与回收站清理。运行方式见脚本头部注释；`./scripts/verify.sh` 已集成该步骤
+（默认以不可用 yt-dlp 路径保证站点分支离线确定性，且 `ECHOIC_URL_IMPORT_ALLOW_PRIVATE=true`）。

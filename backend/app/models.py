@@ -37,6 +37,7 @@ class RecordingStatus:
 
 
 class Stage:
+    DOWNLOADING = "downloading"
     PREPARING = "preparing"
     TRANSCRIBING = "transcribing"
     ANALYZING = "analyzing"
@@ -136,6 +137,9 @@ class Recording(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     language: Mapped[str] = mapped_column(String(16), default="zh")
     source: Mapped[str] = mapped_column(String(24), default="upload")
+    # v1.1: URL imports remember where the media came from (link + yt-dlp metadata)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_meta: Mapped[str | None] = mapped_column(Text, nullable=True)
     asr_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     llm_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
 

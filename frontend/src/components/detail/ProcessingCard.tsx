@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Button, Modal, Progress, Tooltip } from 'antd'
 import {
   CheckCircleFilled,
@@ -12,7 +13,7 @@ import { stageHint, stageLabel } from '../../theme'
 import type { RecordingDetail } from '../../types'
 import { formatBytes, formatDate, formatMs } from '../../utils/format'
 
-const STEPS = ['preparing', 'transcribing', 'analyzing', 'embedding', 'finalizing', 'done'] as const
+const BASE_STEPS = ['preparing', 'transcribing', 'analyzing', 'embedding', 'finalizing'] as const
 
 interface ProcessingCardProps {
   recording: RecordingDetail
@@ -36,7 +37,15 @@ export function ProcessingCard({
 }: ProcessingCardProps) {
   const cancelled = recording.status === 'cancelled'
   const failed = recording.status === 'failed'
-  const activeStepIndex = Math.max(0, STEPS.indexOf(recording.stage as (typeof STEPS)[number]))
+  // Imported recordings start with an extra "downloading" step before prepare.
+  const steps: readonly string[] = useMemo(
+    () =>
+      recording.source === 'url' || recording.source_url
+        ? ['downloading', ...BASE_STEPS]
+        : [...BASE_STEPS],
+    [recording.source, recording.source_url],
+  )
+  const activeStepIndex = Math.max(0, steps.indexOf(recording.stage))
   const progress = Math.max(0, Math.min(100, Math.round(recording.progress || 0)))
   const stage = stageLabel[recording.stage] ?? '处理中'
 
@@ -52,9 +61,11 @@ export function ProcessingCard({
             ? '处理已取消'
             : failed
               ? '录音处理失败'
-              : recording.status === 'queued' || recording.status === 'uploaded'
-                ? '已加入处理队列'
-                : `正在处理：${stage}`}
+              : recording.stage === 'downloading'
+                ? '正在下载媒体'
+                : recording.status === 'queued' || recording.status === 'uploaded'
+                  ? '已加入处理队列'
+                  : `正在处理：${stage}`}
         </h2>
         <p className="processing-card__desc">
           {cancelled
@@ -75,16 +86,18 @@ export function ProcessingCard({
               />
               <div className="processing-card__progress-meta">
                 <span>
-                  {recording.stage === 'transcribing'
-                    ? '语音转写是最耗时的环节，长录音可能需要数分钟'
-                    : '页面会自动刷新，处理完成后可直接查看转写与 AI 纪要'}
+                  {recording.stage === 'downloading'
+                    ? '正在从链接下载音视频，站点限速或文件较大时需要一些时间'
+                    : recording.stage === 'transcribing'
+                      ? '语音转写是最耗时的环节，长录音可能需要数分钟'
+                      : '页面会自动刷新，处理完成后可直接查看转写与 AI 纪要'}
                 </span>
                 <span className="processing-card__percent">{progress}%</span>
               </div>
             </div>
 
             <ol className="processing-steps">
-              {STEPS.slice(0, 5).map((step, index) => {
+              {steps.map((step, index) => {
                 const done = index < activeStepIndex
                 const active = index === activeStepIndex
                 return (

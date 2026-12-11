@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Echoic"
-    version: str = "1.0.4"
+    version: str = "1.1.0"
     debug: bool = False
     log_level: str = "INFO"
 
@@ -87,6 +87,18 @@ class Settings(BaseSettings):
     scene_detection_enabled: bool = True
     scene_threshold: float = 0.3
     scene_max: int = 60
+
+    # v1.1: import from URL (direct media file or site links via yt-dlp)
+    url_import_enabled: bool = True
+    ytdlp_path: str = "yt-dlp"
+    url_import_max_mb: int = 2048
+    url_import_timeout_sec: int = 1800
+    url_import_preview_timeout_sec: int = 60
+    # SSRF guard: direct URLs resolving to loopback/private networks are refused
+    url_import_allow_private: bool = False
+    # optional Netscape cookies.txt for login-required sites, and proxy for the downloader
+    url_import_cookies_file: str = ""
+    url_import_proxy: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     ffmpeg: str = "ffmpeg"
     ffprobe: str = "ffprobe"

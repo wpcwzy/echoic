@@ -7,6 +7,7 @@ import type {
   OkResponse,
   RecordingDetail,
   RecordingList,
+  RecordingSummary,
   RecordingListParams,
   Settings,
   Speaker,
@@ -27,6 +28,9 @@ import type {
   ProviderTestResult,
   Tag,
   SearchResult,
+  UrlImportPayload,
+  UrlImportPreview,
+  UrlImportPreviewPayload,
 } from '../types'
 
 /* -------------------------------------------------------------------------- */
@@ -77,6 +81,25 @@ export function activePollingStatus(status: string | undefined): boolean {
 /* -------------------------------------------------------------------------- */
 /* Auth                                                                        */
 /* -------------------------------------------------------------------------- */
+
+export function usePreviewUrlImport() {
+  return useMutation<UrlImportPreview, Error, UrlImportPreviewPayload>({
+    mutationFn: (payload) => api.post<UrlImportPreview>('/api/recordings/import/preview', payload),
+    retry: false,
+  })
+}
+
+/** Queue an import from a direct media URL or a yt-dlp supported site link. */
+export function useImportRecordingFromUrl() {
+  const queryClient = useQueryClient()
+  return useMutation<RecordingSummary, Error, UrlImportPayload>({
+    mutationFn: (payload) => api.post<RecordingSummary>('/api/recordings/import', payload),
+    onSuccess: (recording) => {
+      queryClient.setQueryData(qk.recording(recording.id), recording)
+      void queryClient.invalidateQueries({ queryKey: ['recordings'] })
+    },
+  })
+}
 
 export function useMe() {
   return useQuery<MeResponse>({

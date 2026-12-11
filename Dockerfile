@@ -79,6 +79,10 @@ RUN python -m pip install --upgrade pip \
       python -m pip install -r /app/backend/requirements.txt; \
     fi
 
+# v1.1 链接导入（URL import）：yt-dlp 随 requirements.txt 安装（纯 Python 包，无需额外 apt 依赖，
+# 站点下载依赖已内置的 ffmpeg）。构建期断言可执行文件存在，避免发布后才发现镜像缺 yt-dlp。
+RUN yt-dlp --version
+
 # 后端源码、容器入口脚本、前端构建产物（由 FastAPI 直接托管，无需 nginx）
 COPY backend/ /app/backend/
 COPY docker/ /app/docker/

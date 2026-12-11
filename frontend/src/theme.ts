@@ -128,6 +128,7 @@ export const statusMeta: Record<RecordingStatus, StatusMeta> = {
 }
 
 export const stageLabel: Record<string, string> = {
+  downloading: '下载媒体',
   preparing: '解析媒体',
   transcribing: '语音转写',
   analyzing: 'AI 分析',
@@ -138,6 +139,7 @@ export const stageLabel: Record<string, string> = {
 }
 
 export const stageHint: Record<string, string> = {
+  downloading: '正在从链接下载音视频文件，长视频或站点限速时需要一些时间…',
   preparing: '正在解析媒体、提取音频；视频会生成浏览器兼容的 H.264/AAC 播放版本，长视频需要一些时间…',
   transcribing: '正在识别说话人并生成逐字稿，长录音需要一些时间…',
   analyzing: '正在生成 AI 纪要、观点树、章节与关键洞察…',

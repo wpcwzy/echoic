@@ -656,7 +656,7 @@ def test_features_shape(client, db):
     response = api_request(client, token, "get", "/api/system/features")
     assert response.status_code == 200, response.text
     body = response.json()
-    assert set(body.keys()) == {"live", "vector", "storage", "trash"}
+    assert set(body.keys()) == {"live", "vector", "storage", "trash", "url_import"}
     assert set(body["live"].keys()) == {"enabled", "provider", "max_minutes", "merge_mode"}
     assert body["live"]["enabled"] in (True, False)
     assert body["live"]["provider"] in ("mock", "dashscope_realtime")
@@ -667,6 +667,9 @@ def test_features_shape(client, db):
     assert set(body["storage"].keys()) == {"backend"}
     assert set(body["trash"].keys()) == {"retention_days"}
     assert body["trash"]["retention_days"] >= 1
+    assert set(body["url_import"].keys()) == {"enabled", "ytdlp_available", "max_mb"}
+    assert body["url_import"]["enabled"] in (True, False)
+    assert body["url_import"]["max_mb"] >= 1
 
 
 def test_features_require_login(client):

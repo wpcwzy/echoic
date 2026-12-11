@@ -1,6 +1,6 @@
 // Shared API types — keep in sync with docs/API.md and backend/app/schemas.py
 export type RecordingStatus = 'uploaded' | 'queued' | 'processing' | 'ready' | 'failed' | 'cancelled'
-export type Stage = 'preparing' | 'transcribing' | 'analyzing' | 'embedding' | 'finalizing' | 'done' | 'failed'
+export type Stage = 'downloading' | 'preparing' | 'transcribing' | 'analyzing' | 'embedding' | 'finalizing' | 'done' | 'failed'
 export type MediaType = 'audio' | 'video'
 export type AnalysisKind =
   | 'summary'
@@ -82,7 +82,8 @@ export interface RecordingSummary {
   duration_ms: number
   recorded_at: string
   language: string
-  source: 'upload' | 'browser_recording' | 'consume'
+  source: 'upload' | 'browser_recording' | 'consume' | 'url'
+  source_url?: string | null
   owner_id: number | null
   owner: UserBrief | null
   tags: Tag[]
@@ -533,6 +534,8 @@ export interface SystemFeatures {
   vector: { backend: string; search_enabled: boolean; embeddings_configured: boolean }
   storage: { backend: string }
   trash: { retention_days: number }
+  /** v1.1 — import from URL capability (absent on older backends). */
+  url_import?: { enabled: boolean; ytdlp_available: boolean; max_mb: number }
 }
 
 export type ListViewMode = 'grid' | 'list'
@@ -677,4 +680,34 @@ export interface AuditLogParams {
   q?: string
   page?: number
   page_size?: number
+}
+
+
+// ---------------------------------------------------------------------------
+// v1.1 — import from URL (direct media links & yt-dlp supported sites)
+// ---------------------------------------------------------------------------
+
+export interface UrlImportPreview {
+  url: string
+  provider: string
+  title: string
+  uploader: string
+  duration_ms: number
+  thumbnail: string
+  direct: boolean
+  audio_only_supported: boolean
+  warning?: string
+}
+
+export interface UrlImportPayload {
+  url: string
+  title?: string | null
+  audio_only?: boolean
+  language?: string
+  tag_ids?: number[]
+}
+
+export interface UrlImportPreviewPayload {
+  url: string
+  audio_only?: boolean
 }

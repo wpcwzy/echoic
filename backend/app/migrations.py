@@ -39,6 +39,8 @@ def run_migrations() -> list[str]:
         "recordings": [
             ("deleted_at", "ADD COLUMN deleted_at TIMESTAMP"),
             ("deleted_by", "ADD COLUMN deleted_by INTEGER"),
+            ("source_url", "ADD COLUMN source_url TEXT"),
+            ("source_meta", "ADD COLUMN source_meta TEXT"),
         ],
         "chunks": [
             ("embedding_model", "ADD COLUMN embedding_model VARCHAR(120)"),

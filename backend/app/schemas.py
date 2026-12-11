@@ -181,6 +181,7 @@ class RecordingSummary(ORMModel):
     recorded_at: UTCDateTime
     language: str = "zh"
     source: str = "upload"
+    source_url: str | None = None
     owner_id: int | None = None
     owner: UserBriefOut | None = None
     tags: list[TagOut] = Field(default_factory=list)
@@ -645,6 +646,38 @@ class VectorSearchOut(BaseModel):
     fallback_reason: str | None = None
 
 
+# ---------------------------------------------------------------- v1.1 import from URL
+class UrlImportIn(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+    title: str | None = Field(default=None, max_length=255)
+    audio_only: bool = False
+    language: str | None = Field(default=None, max_length=16)
+    tag_ids: list[int] = Field(default_factory=list, max_length=20)
+
+
+class UrlImportPreviewIn(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+    audio_only: bool = False
+
+
+class UrlImportPreviewOut(BaseModel):
+    url: str
+    provider: str = "direct"
+    title: str = ""
+    uploader: str = ""
+    duration_ms: int = 0
+    thumbnail: str = ""
+    direct: bool = False
+    audio_only_supported: bool = True
+    warning: str = ""
+
+
+class UrlImportFeaturesOut(BaseModel):
+    enabled: bool = True
+    ytdlp_available: bool = False
+    max_mb: int = 2048
+
+
 # ---------------------------------------------------------------- v0.3 feature flags
 class LiveFeaturesOut(BaseModel):
     enabled: bool = False
@@ -669,6 +702,7 @@ class TrashFeaturesOut(BaseModel):
 
 class FeaturesOut(BaseModel):
     live: LiveFeaturesOut = Field(default_factory=LiveFeaturesOut)
+    url_import: UrlImportFeaturesOut = Field(default_factory=UrlImportFeaturesOut)
     vector: VectorFeaturesOut = Field(default_factory=VectorFeaturesOut)
     storage: StorageFeaturesOut = Field(default_factory=StorageFeaturesOut)
     trash: TrashFeaturesOut = Field(default_factory=TrashFeaturesOut)

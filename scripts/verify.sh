@@ -7,7 +7,8 @@
 #   2) 前端类型检查 + 生产构建（tsc + vite build）
 #   3) 生产式启动服务（临时数据目录）并检查 /api/system/health
 #   4) 若存在 e2e/smoke*.py，则以生产式临时服务运行端到端冒烟
-#      （v0.1 / v0.2 / v0.3 / v0.3.10 / v1.0：视频分镜/审计日志/Qdrant(可用则)/注册资料回归），
+#      （v0.1 / v0.2 / v0.3 / v0.3.10 / v1.0：视频分镜/审计日志/Qdrant(可用则)/注册资料回归 /
+#       v1.1：链接导入 URL import），
 #      日志写入临时目录，不会覆盖 e2e/last-run*.log
 #
 # 用法：
@@ -144,6 +145,12 @@ else
   # v0.3 实时转写（mock provider，无需 Key）与向量检索（hot 配置由 e2e 写入 mock embedding）
   export ECHOIC_LIVE_ENABLED="${ECHOIC_LIVE_ENABLED:-true}"
   export ECHOIC_LIVE_PROVIDER="${ECHOIC_LIVE_PROVIDER:-mock}"
+  # v1.1 链接导入（URL import）：e2e 用本地 http fixture（127.0.0.1），需放开私网限制；
+  # verify 环境用不可用的 yt-dlp 路径，让站点链接分支确定性返回 503（不访问外网）。
+  # 如需验证真实站点下载，可自行覆盖 ECHOIC_YTDLP_PATH 并保证服务有外网。
+  export ECHOIC_URL_IMPORT_ENABLED="${ECHOIC_URL_IMPORT_ENABLED:-true}"
+  export ECHOIC_URL_IMPORT_ALLOW_PRIVATE="${ECHOIC_URL_IMPORT_ALLOW_PRIVATE:-true}"
+  export ECHOIC_YTDLP_PATH="${ECHOIC_YTDLP_PATH:-/nonexistent/yt-dlp-for-offline-verify}"
   (
     cd "$BACKEND_DIR" && exec "$VENV/bin/uvicorn" app.main:app \
       --host 127.0.0.1 --port "$PORT" --proxy-headers
@@ -255,6 +262,24 @@ else
   else
     skip "E2E v1.0 冒烟（e2e/smoke_v1.py 不存在或服务未就绪）"
   fi
+
+  # ---- 可选：v1.1 e2e（链接导入 URL import：本地 fixture 直链/预览/负例，离线可跑）----
+  # 说明：smoke_v11 自带 127.0.0.1 本地 HTTP 服务与 ffmpeg 素材，不访问外部网络；
+  #       verify 服务已设置 ECHOIC_URL_IMPORT_ALLOW_PRIVATE=true 与不可用 ECHOIC_YTDLP_PATH，
+  #       因此直链导入走真实下载/管线，站点链接走 503 分支，均可在 CI/local 稳定复现。
+  if [ "$READY" = 1 ] && [ -f "$REPO_ROOT/e2e/smoke_v11.py" ]; then
+    step "E2E v1.1 冒烟（e2e/smoke_v11.py）"
+    if ( cd "$REPO_ROOT" && ECHOIC_E2E_BASE_URL="http://127.0.0.1:${PORT}" \
+           ECHOIC_E2E_LOG_V11="$DATA_DIR/smoke-v11.log" \
+           ECHOIC_E2E_CONTEXT_OUT_V11="$DATA_DIR/e2e-v11-context.json" \
+           "$VENV/bin/python" e2e/smoke_v11.py ); then
+      ok "E2E v1.1 冒烟"
+    else
+      fail "E2E v1.1 冒烟（详情见 $DATA_DIR/smoke-v11.log）"
+    fi
+  else
+    skip "E2E v1.1 冒烟（e2e/smoke_v11.py 不存在或服务未就绪）"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -265,5 +290,5 @@ if [ "$FAIL" -gt 0 ]; then
   exit 1
 fi
 printf '\033[1;32m全部检查通过 ✔\033[0m\n'
-printf 'e2e 冒烟日志（如已运行）：%s/smoke.log（v0.1）、%s/smoke-v02.log（v0.2）、%s/smoke-v03.log（v0.3）、%s/smoke-v0310.log（v0.3.10）、%s/smoke-v1.log（v1.0）\n' "$DATA_DIR" "$DATA_DIR" "$DATA_DIR" "$DATA_DIR" "$DATA_DIR"
+printf 'e2e 冒烟日志（如已运行）：%s/smoke.log（v0.1）、%s/smoke-v02.log（v0.2）、%s/smoke-v03.log（v0.3）、%s/smoke-v0310.log（v0.3.10）、%s/smoke-v1.log（v1.0）、%s/smoke-v11.log（v1.1）\n' "$DATA_DIR" "$DATA_DIR" "$DATA_DIR" "$DATA_DIR" "$DATA_DIR" "$DATA_DIR"
 exit 0

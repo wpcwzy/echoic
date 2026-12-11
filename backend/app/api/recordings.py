@@ -11,6 +11,7 @@ the live transcript.
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
 from pathlib import Path
@@ -28,7 +29,7 @@ from ..core.media import MediaError, guess_media_type, guess_mime, probe
 from ..core.security import hash_password
 from ..core.storage import original_path, safe_extension, save_upload, storage_relpath
 from ..core.utils import parse_iso, to_iso, utcnow
-from ..db import get_db
+from ..db import SessionLocal, get_db
 from ..deps import (
     get_current_user,
     get_recording_any,
@@ -67,9 +68,13 @@ from ..schemas import (
     ShareCreateIn,
     ShareListOut,
     ShareOut,
+    UrlImportIn,
+    UrlImportPreviewIn,
+    UrlImportPreviewOut,
 )
 from ..services import audit as audit_service
 from ..services import trash as trash_service
+from ..services import url_import as url_import_service
 from ..services.settings_store import load_ai_config
 from ._common import (
     ACTIVE_STATUSES,
@@ -466,6 +471,175 @@ def delete_media_quietly(storage_dir: str) -> None:
     from ..core.storage import delete_recording_dir
 
     delete_recording_dir(storage_dir)
+
+
+# ------------------------------------------------------------------ v1.1 URL import
+def _make_import_recording(
+    *,
+    db: Session,
+    user: User,
+    url: str,
+    title: str,
+    language: str,
+    audio_only: bool,
+    provider: str,
+    tag_ids: list[int],
+) -> Recording:
+    from ..core.storage_backend import get_storage as _get_storage
+
+    ext = ""
+    if url_import_service.is_direct_media_url(url):
+        ext = Path(unquote_url_path(url)).suffix.lower()
+    media_type = guess_media_type(ext) if ext else ("audio" if audio_only else "video")
+    recording_uuid = str(uuid4())
+    storage_dir = storage_relpath(recording_uuid)
+    recording = Recording(
+        uuid=recording_uuid,
+        title=title[:255],
+        status=RecordingStatus.QUEUED,
+        stage=Stage.DOWNLOADING,
+        progress=0,
+        media_type=media_type,
+        mime_type="",
+        original_filename="",
+        original_ext=ext,
+        storage_dir=storage_dir,
+        size_bytes=0,
+        duration_ms=0,
+        recorded_at=utcnow(),
+        language=language or "zh",
+        source="url",
+        source_url=url,
+        source_meta=json.dumps({"audio_only": bool(audio_only), "provider": provider}, ensure_ascii=False),
+        owner_id=user.id,
+    )
+    if tag_ids:
+        recording.tags = list(db.scalars(select(Tag).where(Tag.id.in_(tag_ids))).all())
+    try:
+        # Fail fast when object storage is configured but unreachable.
+        _get_storage()
+        db.add(recording)
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_media_quietly(storage_dir)
+        raise
+    db.refresh(recording)
+    return recording
+
+
+def unquote_url_path(url: str) -> str:
+    from urllib.parse import unquote, urlparse
+
+    return unquote(urlparse(url).path or "")
+
+
+@router.post("/import/preview", response_model=UrlImportPreviewOut)
+def preview_url_import(
+    payload: UrlImportPreviewIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Best-effort metadata preview for a URL (title/duration/provider)."""
+    _ = db, user
+    if not url_import_service.import_enabled():
+        raise ApiError(403, "管理员已关闭链接导入功能", "IMPORT_DISABLED")
+    try:
+        result = url_import_service.fetch_metadata(payload.url)
+    except url_import_service.UrlImportError as exc:
+        status = 503 if exc.code == "YTDLP_UNAVAILABLE" else 400
+        raise ApiError(status, str(exc), exc.code) from exc
+    return UrlImportPreviewOut(**result.as_dict())
+
+
+@router.post("/import", response_model=RecordingSummary, status_code=201)
+def import_recording(
+    payload: UrlImportIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Queue a recording imported from a direct media URL or a site link (v1.1).
+
+    The response returns immediately with ``stage=downloading``; the worker
+    downloads the media during the prepare stage and continues with the normal
+    transcribe/AI pipeline.
+    """
+    if not url_import_service.import_enabled():
+        raise ApiError(403, "管理员已关闭链接导入功能", "IMPORT_DISABLED")
+    try:
+        url = url_import_service.normalize_url(payload.url)
+        url_import_service.guard_url(url)
+        kind, provider = url_import_service.classify_url(url)
+    except url_import_service.UrlImportError as exc:
+        raise ApiError(400, str(exc), exc.code) from exc
+    if kind == "site" and not url_import_service.ytdlp_available():
+        raise ApiError(
+            503,
+            "服务器未安装 yt-dlp，无法导入 YouTube/Bilibili 等站点链接；请安装 yt-dlp 后重试",
+            "YTDLP_UNAVAILABLE",
+        )
+
+    config = load_ai_config(db)
+    language = (
+        (payload.language or "").strip()
+        or str(config.system.get("default_language") or settings.asr_language or "zh")
+    )[:16]
+    requested_title = clean_filename(payload.title, fallback="") if payload.title else ""
+    fallback_title = Path(unquote_url_path(url)).name or provider or "链接导入"
+    title = (requested_title or fallback_title or "链接导入")[:255]
+    tag_ids = [int(tag_id) for tag_id in (payload.tag_ids or [])][:20]
+    recording = _make_import_recording(
+        db=db,
+        user=user,
+        url=url,
+        title=title,
+        language=language,
+        audio_only=bool(payload.audio_only),
+        provider=provider,
+        tag_ids=tag_ids,
+    )
+    enqueue_job(db, recording.id, "all")
+    # Keep the visible stage at "downloading" (enqueue resets it to preparing).
+    with SessionLocal() as session:
+        row = session.get(Recording, recording.id)
+        if row is not None:
+            row.stage = Stage.DOWNLOADING
+            job = session.scalars(
+                select(Job)
+                .where(Job.recording_id == recording.id)
+                .order_by(Job.id.desc())
+            ).first()
+            if job is not None:
+                job.stage = Stage.DOWNLOADING
+            session.commit()
+    db.expire_all()
+    recording = db.get(Recording, recording.id)
+    logger.info(
+        "recording %s queued for URL import (%s, provider=%s, audio_only=%s) by user %s",
+        recording.id,
+        url,
+        provider,
+        payload.audio_only,
+        user.username,
+    )
+    audit_service.audit_request(
+        db,
+        request,
+        user,
+        "recording.import_url",
+        target_type="recording",
+        target_id=recording.id,
+        detail={
+            "url": url,
+            "provider": provider,
+            "audio_only": bool(payload.audio_only),
+            "title": recording.title,
+        },
+    )
+    return recording_to_summary(
+        recording, has_transcript=False, insight_kinds=[], owner=user
+    )
 
 
 @router.get("/{recording_id}", response_model=RecordingDetail)

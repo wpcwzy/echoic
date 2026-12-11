@@ -249,8 +249,23 @@ def features(db: Session = Depends(get_db), _user: User = Depends(get_current_us
             },
             "storage": {"backend": _storage_backend_name()},
             "trash": {"retention_days": max(1, int(settings.trash_retention_days or 30))},
+            "url_import": _url_import_feature_block(),
         }
     )
+
+
+def _url_import_feature_block() -> dict:
+    """v1.1 import-from-URL capability (enabled flag + yt-dlp availability)."""
+    try:
+        from ..services import url_import as url_import_service
+
+        return {
+            "enabled": bool(url_import_service.import_enabled()),
+            "ytdlp_available": bool(url_import_service.ytdlp_available()),
+            "max_mb": max(1, int(settings.url_import_max_mb or 2048)),
+        }
+    except Exception:  # pragma: no cover - capability probe must never fail
+        return {"enabled": False, "ytdlp_available": False, "max_mb": 2048}
 
 
 def _live_feature_block(db: Session) -> dict:

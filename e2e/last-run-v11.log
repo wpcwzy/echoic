@@ -1,0 +1,103 @@
+Echoic v1.1 E2E Smoke（URL import）— 2026-12-11 12:05:09
+目标服务: http://127.0.0.1:8113
+Python: 3.12.7 | httpx: 0.28.1 | ffmpeg: /usr/bin/ffmpeg
+==============================================================================
+本地 fixture 服务: http://127.0.0.1:46013（目录 fixtures）
+
+[1;36m━━━ 0. health / features（url_import） ━━━[0m
+[1;32m[PASS][0m v11.health (0.01s)
+        version=1.1.0 db=ok media=ok ffmpeg=ok
+[1;32m[PASS][0m v11.auth.login-admin (0.21s)
+        user=管理员 cookie 标志齐全
+[1;32m[PASS][0m v11.features (0.01s)
+        enabled=True ytdlp_available=True max_mb=2048
+
+[1;36m━━━ 1. 鉴权（导入接口需登录） ━━━[0m
+[1;32m[PASS][0m v11.auth.unauthorized-import (0.01s)
+        未登录 POST /api/recordings/import → 401
+[1;32m[PASS][0m v11.auth.unauthorized-preview (0.01s)
+        未登录 POST /api/recordings/import/preview → 401
+
+[1;36m━━━ 2. 预览（直链 / 站点链接） ━━━[0m
+[1;32m[PASS][0m v11.preview.direct-wav (0.00s)
+        direct=true title=sample-8s audio_only_supported=True
+[1;32m[PASS][0m v11.preview.direct-mp4 (0.00s)
+        direct=true title=sample-6s audio_only_supported=false
+[1;33m[SKIP][0m v11.preview.site-ytdlp-unavailable (0.00s)
+        yt-dlp 可用（真实网络环境）；为避免外部请求，站点链路由 ECHOIC_YTDLP_PATH 不可用的离线环境覆盖
+
+[1;36m━━━ 3. 直链音频导入（queued → downloading → ready） ━━━[0m
+[1;32m[PASS][0m v11.import.audio-create (0.02s)
+        recording_id=5 status=queued stage=downloading source=url source_url 保留
+[1;32m[PASS][0m v11.import.audio-ready (1.51s)
+        ready duration=8000ms stages=['downloading', 'done'] description=本次会议共 2 位发言人参与，围绕方案、准备、同步、测试等主题展开讨论，转录稿共…
+[1;32m[PASS][0m v11.import.audio-transcript (0.00s)
+        transcript segments=8
+[1;32m[PASS][0m v11.import.audio-insights (0.00s)
+        insights keys=['action_items', 'chapters', 'generated_at', 'insights', 'keywords', 'missing', 'model', 'recording_id']
+[1;32m[PASS][0m v11.import.audio-media-range (0.00s)
+        media Range 206 bytes 0-1023/52181 type=audio/mp4
+
+[1;36m━━━ 4. 直链视频导入（media_type=video / 分镜接口） ━━━[0m
+[1;32m[PASS][0m v11.import.video-create (0.01s)
+        recording_id=6 source_url 保留
+[1;32m[PASS][0m v11.import.video-ready (1.52s)
+        ready media_type=video duration=6000ms stages=['downloading', 'done']
+[1;32m[PASS][0m v11.import.video-scenes (0.01s)
+        scenes items=0（单场景素材允许为空）
+[1;32m[PASS][0m v11.import.video-media-range (0.00s)
+        media Range 206 bytes 0-1023/104670 type=video/mp4
+
+[1;36m━━━ 5. 负例（协议/空值/HTML 伪装/站点不可用） ━━━[0m
+[1;32m[PASS][0m v11.negative.bad-scheme-ftp (0.00s)
+        ftp:// → 400 VALIDATION_ERROR：只支持 http/https 链接
+[1;32m[PASS][0m v11.negative.bad-scheme-file (0.00s)
+        file:// → 400 VALIDATION_ERROR
+[1;32m[PASS][0m v11.negative.empty-url (0.00s)
+        空链接 → 422 参数校验
+[1;32m[PASS][0m v11.negative.html-masquerade (1.53s)
+        status=failed stages=['downloading', 'failed'] error=该链接返回的是网页而不是音视频文件；请粘贴直接的媒体文件地址，或使用站点链接（YouTube/Bilibili 等）由 …
+[1;33m[SKIP][0m v11.negative.site-import-unavailable (0.00s)
+        yt-dlp 可用（真实网络环境）；站点导入 503 分支由 ECHOIC_YTDLP_PATH 不可用的离线环境覆盖
+
+[1;36m━━━ 6. 审计日志（recording.import_url） ━━━[0m
+[1;32m[PASS][0m v11.audit.import-url (0.01s)
+        recording.import_url 记录 3 条，detail.url/provider 存在
+
+[1;36m━━━ 7. 清理（回收站） ━━━[0m
+[1;32m[PASS][0m v11.cleanup.trash-imported (0.01s)
+        已将 3 条导入录音移入回收站（临时数据目录）
+
+==============================================================================
+[1mPASS/FAIL 矩阵[0m
+------------------------------------------------------------------------------
+[1;32mPASS[0m v11.health                                   0.01s  version=1.1.0 db=ok media=ok ffmpeg=ok
+[1;32mPASS[0m v11.auth.login-admin                         0.21s  user=管理员 cookie 标志齐全
+[1;32mPASS[0m v11.features                                 0.01s  enabled=True ytdlp_available=True max_mb=2048
+[1;32mPASS[0m v11.auth.unauthorized-import                 0.01s  未登录 POST /api/recordings/import → 401
+[1;32mPASS[0m v11.auth.unauthorized-preview                0.01s  未登录 POST /api/recordings/import/preview → 401
+[1;32mPASS[0m v11.preview.direct-wav                       0.00s  direct=true title=sample-8s audio_only_supported=True
+[1;32mPASS[0m v11.preview.direct-mp4                       0.00s  direct=true title=sample-6s audio_only_supported=false
+[1;33mSKIP[0m v11.preview.site-ytdlp-unavailable           0.00s  yt-dlp 可用（真实网络环境）；为避免外部请求，站点链路由 ECHOIC_YTDLP_PATH 不可用的离线环境覆盖
+[1;32mPASS[0m v11.import.audio-create                      0.02s  recording_id=5 status=queued stage=downloading source=url source_url 保留
+[1;32mPASS[0m v11.import.audio-ready                       1.51s  ready duration=8000ms stages=['downloading', 'done'] description=本次会议共 2 位发言人参与，围绕方案、准备、同步、测试等主题展开讨论，转录稿共…
+[1;32mPASS[0m v11.import.audio-transcript                  0.00s  transcript segments=8
+[1;32mPASS[0m v11.import.audio-insights                    0.00s  insights keys=['action_items', 'chapters', 'generated_at', 'insights', 'keywords', 'missing', 'model', 'recording_id']
+[1;32mPASS[0m v11.import.audio-media-range                 0.00s  media Range 206 bytes 0-1023/52181 type=audio/mp4
+[1;32mPASS[0m v11.import.video-create                      0.01s  recording_id=6 source_url 保留
+[1;32mPASS[0m v11.import.video-ready                       1.52s  ready media_type=video duration=6000ms stages=['downloading', 'done']
+[1;32mPASS[0m v11.import.video-scenes                      0.01s  scenes items=0（单场景素材允许为空）
+[1;32mPASS[0m v11.import.video-media-range                 0.00s  media Range 206 bytes 0-1023/104670 type=video/mp4
+[1;32mPASS[0m v11.negative.bad-scheme-ftp                  0.00s  ftp:// → 400 VALIDATION_ERROR：只支持 http/https 链接
+[1;32mPASS[0m v11.negative.bad-scheme-file                 0.00s  file:// → 400 VALIDATION_ERROR
+[1;32mPASS[0m v11.negative.empty-url                       0.00s  空链接 → 422 参数校验
+[1;32mPASS[0m v11.negative.html-masquerade                 1.53s  status=failed stages=['downloading', 'failed'] error=该链接返回的是网页而不是音视频文件；请粘贴直接的媒体文件地址，或使用站点链接（YouTube/Bilibili 等）由 …
+[1;33mSKIP[0m v11.negative.site-import-unavailable         0.00s  yt-dlp 可用（真实网络环境）；站点导入 503 分支由 ECHOIC_YTDLP_PATH 不可用的离线环境覆盖
+[1;32mPASS[0m v11.audit.import-url                         0.01s  recording.import_url 记录 3 条，detail.url/provider 存在
+[1;32mPASS[0m v11.cleanup.trash-imported                   0.01s  已将 3 条导入录音移入回收站（临时数据目录）
+------------------------------------------------------------------------------
+总计 24 项：[1;32m22 通过[0m，[1;31m0 失败[0m，2 跳过
+
+[1;32mE2E v1.1 SMOKE: PASS ✔[0m
+
+日志已保存：e2e/last-run-v11.log

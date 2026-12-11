@@ -10,6 +10,7 @@ import {
   DatabaseOutlined,
   DeleteOutlined,
   InboxOutlined,
+  LinkOutlined,
   RobotOutlined,
   SearchOutlined,
   ThunderboltOutlined,
@@ -36,6 +37,7 @@ import { formatHours } from '../utils/format'
 import { confirmAction, toast, toastError } from '../utils/toast'
 import type { BatchActionPayload, RecordingListParams, RecordingSummary } from '../types'
 import { RecordingCard, RecordingRow } from '../components/library/RecordingCard'
+import { ImportUrlDialog } from '../components/library/ImportUrlDialog'
 import { BatchActionBar, BatchFailureList, BatchTagDialog, SelectionRow, UndoTrashBar } from '../components/library/BulkActions'
 import { DemoModeBanner } from '../components/common/DemoModeBanner'
 import { EmptyState } from '../components/common/EmptyState'
@@ -72,6 +74,7 @@ export default function LibraryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '')
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
   const [batchTagOpen, setBatchTagOpen] = useState(false)
   const [batchBusy, setBatchBusy] = useState(false)
@@ -412,6 +415,9 @@ export default function LibraryPage() {
               <Button size="large" icon={<AudioOutlined />} onClick={() => navigate('/record')}>
                 开始录音
               </Button>
+              <Button size="large" icon={<LinkOutlined />} onClick={() => setImportOpen(true)}>
+                从链接导入
+              </Button>
               <Button size="large" type="primary" icon={<UploadOutlined />} onClick={() => setUploadOpen(true)}>
                 上传录音
               </Button>
@@ -686,6 +692,8 @@ export default function LibraryPage() {
           />
         </div>
       )}
+
+      <ImportUrlDialog open={importOpen} onClose={() => setImportOpen(false)} />
 
       <Modal
         open={uploadOpen}

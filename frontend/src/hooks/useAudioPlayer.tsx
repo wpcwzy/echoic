@@ -48,6 +48,12 @@ interface AudioPlayerProviderProps {
   recordingId: number
   durationMs: number
   mediaType?: 'audio' | 'video'
+  /**
+   * Whether the media file is expected to exist. URL-imported recordings are
+   * queued/downloading first, so the hidden <audio> element must not mount (and
+   * fail permanently) until the recording is ready (v1.1).
+   */
+  mediaReady?: boolean
   /** Override the media URL (used by public share pages). */
   src?: string
   children: ReactNode
@@ -63,6 +69,7 @@ export function AudioPlayerProvider({
   recordingId,
   durationMs: apiDuration,
   mediaType = 'audio',
+  mediaReady = true,
   src,
   children,
 }: AudioPlayerProviderProps) {
@@ -234,7 +241,7 @@ export function AudioPlayerProvider({
   return (
     <AudioPlayerContext.Provider value={value}>
       {children}
-      {!isVideo && (
+      {!isVideo && mediaReady && (
         <audio
           ref={attachMediaElement}
           src={resolvedSrc}

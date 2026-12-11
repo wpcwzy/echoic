@@ -88,6 +88,16 @@ function triggerDownload(url: string): void {
   link.remove()
 }
 
+/** Short host label for a recording imported from a URL (tooltip "来源" link). */
+function sourceHostLabel(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    return parsed.hostname.replace(/^www\./, '')
+  } catch {
+    return '原始链接'
+  }
+}
+
 export default function RecordingDetailPage() {
   const { id } = useParams<{ id: string }>()
   const recordingId = Number(id)
@@ -151,6 +161,7 @@ export default function RecordingDetailPage() {
       recordingId={recordingId}
       durationMs={recording.duration_ms || 0}
       mediaType={recording.media_type}
+      mediaReady={recording.status === 'ready'}
     >
       <DetailWorkspace key={recordingId} recording={recording} />
     </AudioPlayerProvider>
@@ -545,6 +556,20 @@ function DetailWorkspace({ recording }: { recording: RecordingDetail }) {
                     {recording.owner && (
                       <div className="detail-info-tooltip__meta">
                         归属：{recording.owner.display_name || recording.owner.username}
+                      </div>
+                    )}
+                    {recording.source_url && (
+                      <div className="detail-info-tooltip__meta detail-info-tooltip__source">
+                        来源：
+                        <a
+                          href={recording.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={recording.source_url}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {sourceHostLabel(recording.source_url)} <ExportOutlined />
+                        </a>
                       </div>
                     )}
                   </div>

@@ -11,7 +11,7 @@
 > 上传或网页录制声音，自动获得**转录稿、AI 纪要、观点树 & 思维导图、章节、关键洞察、待办与 AI 问答**——所有数据都留在你自己的服务器上。
 
 - 定位：paperless-ngx 之于纸质文档 = **Echoic 之于录音**
-- 版本：**v1.0.4**（P1 生产可用：多用户协作、暗色主题、回收站批量、对象存储、实时字幕 GA、向量/混合检索（numpy/sqlite-vec/pgvector/Qdrant）、PWA、视频回放与场景抽取、审计日志、自动描述；CI + GHCR 多架构镜像）
+- 版本：**v1.1.0**（P1 生产可用：多用户协作、暗色主题、回收站批量、对象存储、实时字幕 GA、向量/混合检索（numpy/sqlite-vec/pgvector/Qdrant）、PWA、视频回放与场景抽取、审计日志、自动描述；CI + GHCR 多架构镜像）
 - 许可：MIT
 
 ## 📸 界面预览
@@ -60,6 +60,16 @@
 |---|---|
 | ![公开页播放条](docs/screenshots/v1.0.3/05-public-share-bar.png) | ![移动端播放条](docs/screenshots/v1.0.3/06-mobile-audio-bar.png) |
 
+**v1.1 从链接导入**
+
+| 资料库 · 导入入口 | 链接预览（标题/时长/来源） |
+|---|---|
+| ![导入入口](docs/screenshots/v1.1.0/01-library-import-entry-light.png) | ![链接预览](docs/screenshots/v1.1.0/03-import-dialog-preview.png) |
+
+| 下载媒体阶段 | 录音来源链接 |
+|---|---|
+| ![下载中](docs/screenshots/v1.1.0/07-detail-downloading.png) | ![来源链接](docs/screenshots/v1.1.0/08-detail-source-link.png) |
+
 **v0.2 协作与分享**
 
 | 用户与角色管理 | 分享链接创建 |
@@ -77,6 +87,7 @@
 | 能力 | 说明 |
 |---|---|
 | 🎙 网页录音 + 上传 | 浏览器直接麦克风录音（计时/暂停/电平表）；支持 mp3/wav/m4a/aac/ogg/webm/mp4/mov/mkv，单文件 ≤ 2GB |
+| 🔗 链接导入 | 粘贴直链音视频文件地址，或 YouTube/哔哩哔哩等站点链接由 **yt-dlp** 下载（最佳视频+音频或仅音频）；支持标题/时长/封面预览、大小与超时限制、SSRF 防护，以及需要登录站点的 Cookie 配置 |
 | 📝 语音转写 | 可配置阿里云百炼 DashScope / OpenAI 兼容 Whisper / Mock；输出带说话人和时间戳的分段转录稿，可改名、可编辑 |
 | 🧠 AI 纪要 | Markdown 概述 + 关键结论 + 决议 + 待办；自动修复模型 JSON/字段缺失，部分失败时显示提示并可一键只重试 AI 分析 |
 | 🌳 观点森林 & 思维导图 | 从长会议提炼多个独立专题，每个专题一棵观点树（森林）；React Flow 思维导图可视化，点击节点跳转对应录音时间 |
@@ -214,19 +225,19 @@ docker pull ghcr.io/wpcwzy/echoic:latest
 
 ---
 
-## ✅ 验证状态（v1.0.0）
+## ✅ 验证状态（v1.1.0）
 
 | 项目 | 结果 | 证据 |
 |---|---|---|
 | GitHub Actions CI | **通过**：后端 pytest + 前端 tsc/vite 构建；PR 额外验证 amd64 镜像构建 | [CI 运行记录](https://github.com/wpcwzy/echoic/actions/workflows/ci.yml) |
 | 多架构镜像发布 | **成功**：linux/amd64 + linux/arm64 已推送 GHCR（`latest` / `sha-*`；tag 发布语义化版本） | [Publish 运行记录](https://github.com/wpcwzy/echoic/actions/workflows/docker-publish.yml) · [GHCR 包](https://github.com/wpcwzy/echoic/pkgs/container/echoic) |
-| 后端测试 | **514 passed, 4 skipped**（465 基线 + Qdrant 14 + 视频场景 19 + 审计 16；4 个 skip 为需要 DSN 的 pgvector staging）；含 moto S3 与真实 Qdrant 冒烟 | `cd backend && .venv/bin/pytest -q` |
+| 后端测试 | **543 passed, 4 skipped**（基线 + Qdrant 14 + 视频场景 19 + 审计 16 + 链接导入 29；4 个 skip 为需要 DSN 的 pgvector staging）；含 moto S3 与真实 Qdrant 冒烟 | `cd backend && .venv/bin/pytest -q` |
 | 前端构建 | **通过**（`tsc --noEmit` 零错误；gzip ≈ 627 KB JS + 24 KB CSS） | `cd frontend && npm run build` |
-| 端到端冒烟 | v0.1 **30/30** + v0.2 **34/34** + v0.3 **34/34** + v0.3.10 **23/23** + v1.0 **43/43 PASS**：回收站/批量、实时 Mock/重连、存储、向量、视频场景、审计、注册/资料、分享 | [`e2e/REPORT-v1.0.md`](e2e/REPORT-v1.0.md) |
-| UI 截图巡检 | v0.1 6/6 + v0.2 7/7 + v0.3 8/8 + v1.0 16/16（视频场景、吸顶视频、审计、分享、公开视频、移动端；明暗），无溢出/异常/5xx | [`docs/screenshots/v1.0/`](docs/screenshots/v1.0/) |
+| 端到端冒烟 | v0.1 **30/30** + v0.2 **34/34** + v0.3 **34/34** + v0.3.10 **23/23** + v1.0 **43/43** + v1.1 **24/24 PASS**：回收站/批量、实时、存储、向量、视频场景、审计、注册、分享、链接导入（直链 + 站点 503 + 负例） | [`e2e/REPORT-v1.1.0.md`](e2e/REPORT-v1.1.0.md) |
+| UI 截图巡检 | v0.1 6/6 + v0.2 7/7 + v0.3 8/8 + v1.0 16/16 + v1.1 11/11（导入弹窗各状态、移动端、暗色），无溢出/异常/5xx | [`docs/screenshots/v1.1.0/`](docs/screenshots/v1.1.0/) |
 | Qdrant / pgvector staging | 真实 Qdrant v1.20.0：backend=qdrant，重建/搜索/ACL 正常；真实 PostgreSQL 16 + pgvector 0.8.7 staging **4 passed**（CI 同配置） | [`e2e/REPORT-v1.0.md`](e2e/REPORT-v1.0.md) |
 | 真实 DashScope 实时长稳 | **PASS**：60 分钟、provider 错误/重连 0、35998 帧、61 条 final、RSS 峰值 52.2 MiB | [`e2e/soak-live-v1.0.json`](e2e/soak-live-v1.0.json) |
-| UI 截图巡检 | v0.1 6/6 + v0.2 7/7 + v0.3 8/8（明暗、桌面/移动），无溢出、无未捕获异常、无 5xx | [`docs/screenshots/`](docs/screenshots/) · [`docs/screenshots/v0.3/`](docs/screenshots/v0.3/) |
+| 链接导入 | 29 个后端测试 + 离线 e2e（本地直链、HTML 伪装失败、协议负例、站点 503）；真实 Bilibili 导入已验证（元信息 + 仅音频 m4a → ready） | [`e2e/REPORT-v1.1.0.md`](e2e/REPORT-v1.1.0.md) |
 | 对象存储 | local/S3 后端、媒体代理、迁移 CLI 单测 + moto；S3 上传→管线→Range 端到端 pytest | `pytest tests/test_storage_*.py` |
 
 ---
@@ -330,6 +341,10 @@ e2e/                                        端到端冒烟脚本与验收报告
 - [x] 管理员审计日志（登录/用户/录音/分享/设置/标签等，筛选分页+敏感字段脱敏）
 - [x] 自助注册页 + 成员个人资料/改密页
 - [x] 手机 PWA 安装、视频自动 H.264/AAC 转码与回放
+
+### v1.1.0（已交付）
+
+- [x] 链接导入：直链音视频与 YouTube/哔哩哔哩等站点（yt-dlp），带元信息预览、仅音频选项与 SSRF/大小/超时防护
 
 ### 后续（v1.x）
 

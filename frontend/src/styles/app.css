@@ -5295,10 +5295,18 @@ mark {
 
   .library-hero__actions {
     width: 100%;
+    /* v1.1: a third action (从链接导入) must not squeeze/crop the buttons on
+       narrow screens: wrap into two balanced rows (two actions + primary). */
+    flex-wrap: wrap;
   }
 
   .library-hero__actions .ant-btn {
-    flex: 1;
+    flex: 1 1 calc(50% - 5px);
+    min-width: 0;
+  }
+
+  .library-hero__actions .ant-btn-primary {
+    flex-basis: 100%;
   }
 
   .stats-grid {
@@ -8614,5 +8622,197 @@ mark {
 
   .detail-scroll__inner {
     padding-bottom: 150px;
+  }
+}
+
+/* ==========================================================================
+   v1.1 — import from URL dialog + source link + downloading stage
+   ========================================================================== */
+
+.import-dialog__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-dialog__desc {
+  margin: 0 0 16px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.import-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.import-field__label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.import-field__hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.65;
+}
+
+.import-url-row {
+  display: flex;
+  gap: 8px;
+}
+
+.import-url-row .ant-input-affix-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+
+.import-preview--loading {
+  display: block;
+  padding: 14px;
+}
+
+.import-preview__thumb {
+  flex: 0 0 150px;
+  width: 150px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 7px;
+  background: var(--fill-1);
+}
+
+.import-preview__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.import-preview__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.import-preview__title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.import-preview__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.import-preview__meta .anticon {
+  margin-right: 3px;
+}
+
+.import-preview__warning {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--amber-fg);
+}
+
+.import-preview-error,
+.import-submit-error {
+  margin-bottom: 14px;
+  border-radius: 8px;
+}
+
+.import-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.import-switch-row__label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.import-switch-row__hint {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+.import-dialog__note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+.detail-info-tooltip__source a {
+  color: #91caff;
+  text-decoration: none;
+  margin-left: 2px;
+}
+
+.detail-info-tooltip__source a:hover {
+  color: #bae0ff;
+  text-decoration: underline;
+}
+
+.detail-info-tooltip__source .anticon {
+  font-size: 10px;
+  margin-left: 1px;
+}
+
+@media (max-width: 575px) {
+  .import-url-row {
+    flex-direction: column;
+  }
+
+  .import-url-row .ant-btn {
+    width: 100%;
+  }
+
+  .import-preview {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .import-preview__thumb {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .import-switch-row {
+    align-items: flex-start;
   }
 }

@@ -435,3 +435,18 @@ data: {"type":"done","message_id":42}
 
 - 记录登录/失败登录/登出/注册/资料/改密、用户 CRUD/重置密码、录音上传/修改/删除/恢复/彻底删除/批量/重处理/取消、分享创建/撤销、设置更新/提示词重置、标签 CRUD、系统 seed/consume 等写操作，不记录 GET；敏感字段（password/API key/token/cookie 等）脱敏，审计写入失败不影响业务。
 - 审计行 append-only、无自动清理；用户名快照在用户删除后仍保留。
+
+
+## 12. v1.1 新增：链接导入（URL import）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/recordings/import/preview` | 登录；`{url, audio_only?}` → `{url,provider,title,uploader,duration_ms,thumbnail,direct,audio_only_supported,warning}`（只读取元信息，不下载） |
+| POST | `/api/recordings/import` | 登录；`{url,title?,audio_only?,language?,tag_ids?}` → **201** `RecordingSummary`（`status=queued`、`stage=downloading`、`source="url"`、`source_url` 已填）；媒体由后台 worker 在 prepare 阶段下载 |
+| GET | `/api/system/features` | 新增 `url_import:{enabled,ytdlp_available,max_mb}` 能力探测 |
+
+- 支持两类链接：**直链音视频文件**（按扩展名或 `Content-Type` 识别，内置 HTTP 客户端流式下载，不需要 yt-dlp）与**站点链接**（YouTube/Bilibili 等 yt-dlp 支持的站点，下载最佳视频+音频或 `audio_only=true` 时仅音频）。
+- 处理流程：API 立即返回 → worker `downloading` 阶段下载（大小/超时限制）→ 写入 `media/<uuid>/original.*` → 正常转码、场景抽取、转写、AI 分析与向量索引；详情页 `source_url`/`source_meta` 记录来源。
+- 错误码：`400 VALIDATION_ERROR`（非法链接/协议）、`403 IMPORT_DISABLED`（`ECHOIC_URL_IMPORT_ENABLED=false`）、`503 YTDLP_UNAVAILABLE`（站点链接需要 yt-dlp 但未安装）、下载阶段失败会写入 `error_message`（如 `IMPORT_TOO_LARGE`、`URL_IMPORT_HTML`、`URL_TIMEOUT`、站点限流/需要 Cookie 等中文提示）。
+- 配置：`ECHOIC_URL_IMPORT_ENABLED`、`ECHOIC_URL_IMPORT_MAX_MB`、`ECHOIC_URL_IMPORT_TIMEOUT_SEC`、`ECHOIC_URL_IMPORT_PREVIEW_TIMEOUT_SEC`、`ECHOIC_URL_IMPORT_ALLOW_PRIVATE`（SSRF 防护，默认 false）、`ECHOIC_YTDLP_PATH`、`ECHOIC_URL_IMPORT_COOKIES_FILE`、`ECHOIC_URL_IMPORT_PROXY`。
+- 审计：成功入队写入 `recording.import_url`（含 url/provider/audio_only/title）。

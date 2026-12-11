@@ -2,6 +2,18 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0] - 2026-12-11
+
+### 新功能
+
+- **从链接导入（URL import）**：资料库新增「从链接导入」，支持两类来源：
+  - **直链音视频文件**（mp3/m4a/aac/wav/ogg/flac/mp4/mov/webm/mkv 等）：按扩展名/`Content-Type` 识别，内置 HTTP 客户端流式下载，无需 yt-dlp；
+  - **站点链接**（YouTube、哔哩哔哩及 yt-dlp 支持的其他站点）：由 yt-dlp 下载最佳视频+音频（保留视频回放与画面分镜），也可勾选「仅下载音频」；需要登录的站点可配置 Netscape cookies.txt。
+- 导入对话框支持链接元信息预览（标题/时长/上传者/封面，站内一键预填标题），导入后立即创建录音任务并在 `downloading` 阶段后台下载，不阻塞 API；下载完成后自动进入既有转码/场景抽取/转写/AI 分析/向量索引流程。
+- 安全与护栏：仅允许 http/https；默认拒绝解析到本机/内网地址的直链（SSRF 防护，可显式开启）；单文件大小上限、下载/预览超时；站点下载失败给出中文可操作提示（需要 Cookie/视频不可用/限流等）；审计记录 `recording.import_url`。
+- 管理：`GET /api/system/features` 新增 `url_import` 能力块；配置项 `ECHOIC_URL_IMPORT_ENABLED/MAX_MB/TIMEOUT_SEC/PREVIEW_TIMEOUT_SEC/ALLOW_PRIVATE`、`ECHOIC_YTDLP_PATH`、`ECHOIC_URL_IMPORT_COOKIES_FILE/PROXY`；Docker 镜像内置 yt-dlp（构建期校验）。
+- 数据库：`recordings` 新增 `source_url`、`source_meta` 列（启动自动迁移）。
+
 ## [1.0.4] - 2026-10-29
 
 ### 改进
