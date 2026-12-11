@@ -7,8 +7,9 @@
 > 结论：**PASS** —— 后端 543 passed/4 skipped、前端类型检查+构建通过、`scripts/verify.sh` 14/0/0
 > （含 v1.1 smoke 24/24）、Playwright 11 张截图 0 pageerror/0 横向溢出（含 downloading/ready 播放器修复
 > 与移动端按钮换行修复的专项断言）、真实网络（Bilibili）预览与 audio-only 导入端到端通过、
-> v1.0.4→v1.1 数据库升级路径验证通过；Docker 镜像构建因本机无 Docker CLI 交由 tag 后 CI
-> （Docker Publish）验证（Dockerfile 已加 `yt-dlp --version` 构建期断言并静态校验）。
+> v1.0.4→v1.1 数据库升级路径验证通过；发布 commit `bcb5583` 的 CI（含 pgvector-staging）、
+> Docker Publish（tag `v1.1.0` + push main，含 amd64/arm64 双架构 `RUN yt-dlp --version` 构建断言）、
+> GHCR 匿名多架构/标签/元数据均已验证通过（见 §8）。
 > 验收中发现的 2 个前端问题（移动端 hero 按钮裁切 D1、downloading 阶段隐藏播放器永久 404 D2）
 > 均已由 Lead 修复并复测通过（见 §5）。
 > 本报告不做提交/推送；所有改动均为 QA/发布产物（`e2e/`、`docs/screenshots/v1.1.0/`、`scripts/verify.sh`、
@@ -52,6 +53,10 @@
 | 14 | Playwright UI 截图 + 视觉巡检 | `node e2e/screenshots_v11.mjs`（QA 服务 + disabled 服务 + fixture） | **PASS**：**11/11 截图**；0 pageerror、0 横向溢出、0 未预期失败请求；**8 项行为断言**（预览/非法 URL/disabled/downloading 无媒体错误且 audio 未挂载/ready 后 audio readyState=4 且可播放/来源 tooltip/移动端换行）全过；深浅色、桌面/移动均人工看图确认 |
 | 15 | Dockerfile `yt-dlp` 构建断言 | 静态校验（本机无 Docker CLI，见 §3.9） | **PASS（静态）**：`RUN yt-dlp --version` 位于 runtime 阶段、pip install 之后；未新增 apt 包；预估镜像增量 ~**+25.3 MiB** 解压（CI 精确值待发布后验证） |
 | 16 | 文档/配置 | `docs/DEPLOYMENT.md` §19 新增、§15/§16/§17/§18 更新；`.env.example` 新增 8 个变量 | **PASS**：变量/默认值/安全合规/排障/离线验收集成；文件结构校验通过 |
+| 17 | 发布 CI（commit `bcb5583`） | GitHub Actions `CI` run [48715057081](https://github.com/wpcwzy/echoic/actions/runs/48715057081) | **PASS**：run 4m44s；backend **543 passed / 4 skipped**（239.94s）、frontend build 28s、**pgvector staging 61s（4 passed in 1.48s，PostgreSQL 16.16 / pgvector 1.0.0）** |
+| 18 | Docker Publish（tag `v1.1.0` + push `main`） | runs [48715067080](https://github.com/wpcwzy/echoic/actions/runs/48715067080) / [48715057083](https://github.com/wpcwzy/echoic/actions/runs/48715057083) | **PASS**：均 success（job 12m02s / 11m50s），全部 step 成功；**`RUN yt-dlp --version` 在 amd64 与 arm64 两架构构建日志均执行通过**，镜像内置 yt-dlp 2026.12.6 |
+| 19 | GHCR 匿名多架构/标签 | 匿名 registry API 拉取 6 个 tag | **PASS**：`v1.1.0`/`1.1.0`/`1.1`/`1`/`latest`/`sha-bcb5583` 均指向同一 OCI index `sha256:3322c3be…d4c2`，linux/amd64 + linux/arm64 + 2×attestation；labels `version=v1.1.0`/`revision=bcb5583…`；无需认证即可拉取 |
+| 20 | 镜像体积增量（registry 实测） | v1.0.4 ↔ v1.1.0 manifest 层合计 | **PASS**：amd64 **+7,149,167 B（+6.82 MiB，293.21 vs 286.39 MiB）**；arm64 **+6,238,534 B（+5.95 MiB，287.80 vs 281.85 MiB）**（15 vs 14 layers） |
 
 ---
 
@@ -173,8 +178,9 @@ RUN yt-dlp --version
 - 静态校验通过：断言位于 `FROM python:` 之后、`pip install -r requirements.txt` 之后、COPY 业务代码之前（第 84 行）；
 - 无新增 apt 包（yt-dlp 纯 Python；站点下载复用镜像内 ffmpeg）；对 amd64/arm64 多架构无影响；
 - venv 实测安装体积：`yt_dlp` 25M + `yt-dlp-2026.12.6.dist-info` 352K ≈ **+25.3 MiB 解压**（镜像层精确增量以 tag 后 CI 构建为准）；
-- **本机限制**：当前 WSL 会话无 Docker CLI（Windows Docker Desktop 未运行/WSL integration 不可用），
-  未能本地 build 验证断言与镜像体积；v1.0 发布时同一 CI 构建链路可用，故交由 tag 后 Docker Publish 验证（§9）。
+- **本机限制**：当前 WSL 会话无 Docker CLI（Windows Docker Desktop 未运行/WSL integration 不可用），未能本地 build；
+  该断言已由 tag 后 Docker Publish 在 **amd64 与 arm64 两架构**真实构建中验证通过（§8.2），
+  镜像内置 yt-dlp 2026.12.6，实际镜像体积增量 registry 实测为 amd64 +6.82 MiB / arm64 +5.95 MiB 压缩（§8.3）。
 
 ### 3.9 文档与配置
 
@@ -219,8 +225,9 @@ RUN yt-dlp --version
 
 ### 5.2 风险与说明（非缺陷）
 
-- **Docker 本地不可用**：无法本地验证 `RUN yt-dlp --version` 的真实构建与精确镜像体积；CI Docker Publish 会在 tag 后验证；
-- **镜像体积增量**为 venv/site-packages 估算（~+25.3 MiB 解压），层压缩后实际值可能更小；
+- **Docker 本地不可用**：无法本地构建；已由 tag 后 Docker Publish 在真实 amd64/arm64 构建中验证断言通过（§8.2）；
+- **镜像体积增量**：本地 venv 估算解压 ~+25.3 MiB；registry 实测压缩后 amd64 +6.82 MiB / arm64 +5.95 MiB（§8.3）；
+- **本机 QA 服务使用 yt-dlp 2026.12.06**（venv/PATH）；镜像内由 requirements 安装同一版本 2026.12.6；
 - **YouTube** 未验证（环境网络/机器人校验），仅 Bilibili 有真实端到端证据；站点能力由 yt-dlp 自身覆盖，不承诺所有平台；
 - **站点链接受目标平台风控/改版影响**：生产建议按 DEPLOYMENT §19 配置 cookies/代理并及时升级 yt-dlp；
 - 真实网络导入会消耗带宽/磁盘（212s 音频 5.4MB；视频更大），生产需按 §19.6 设置上限与监控。
@@ -274,7 +281,96 @@ cd e2e && HOME=$PWD/../.npm-home PLAYWRIGHT_BROWSERS_PATH=$PWD/../.cache/ms-play
 
 ---
 
-## 8. 发布验收（v1.1.0 tag 后补）
+## 8. 发布验收（v1.1.0）
 
-> 待 Lead 提交并打 tag `v1.1.0` 后，在此追加 CI（backend/frontend/pgvector-staging）、Docker Publish、
-> GHCR 多架构/标签/匿名拉取验证结果与最终结论。
+> 发布信息：commit **`bcb55834bf17b8ba2803c21ef36ce6c4f0216f6e`**（"feat(v1.1.0): import recordings from a URL…"），
+> annotated tag **`v1.1.0`**（tag object `babedecc7cac66ba34afcf8f5c2bc0cdfc3794b2`）已推送到 `main`。
+> 本段验证时间 2026-12-11 12:40–12:55（Asia/Shanghai），全部使用公开 HTTP API/匿名 registry 拉取，无需本地 Docker。
+
+### 8.1 CI（run [48715057081](https://github.com/wpcwzy/echoic/actions/runs/48715057081)）— ✅ success
+
+- 触发：push `main`（`bcb5583`）；总时长 **4m44s**（04:40:59Z → 04:45:43Z）；4 个 job：
+  | job | 结果 | 耗时 | 证据 |
+  |---|---|---|---|
+  | Backend tests (pytest) | ✅ success | **4m41s** | `543 passed, 4 skipped in 239.94s`（4 skip 为无 DSN 的 pgvector staging，符合设计） |
+  | Frontend build (tsc + vite) | ✅ success | **28s** | `tsc --noEmit` 0 错误；`✓ built in 5.87s` |
+  | **pgvector staging (real PostgreSQL 16)** | ✅ success | **61s** | PostgreSQL **16.16** ready；`pgvector available: 1.0.0 (installed=not-created-yet)`；测试 **`4 passed in 1.48s`** |
+  | Docker image build (amd64, no push) | ⏭️ skipped | — | PR-only 条件，push 事件预期跳过 |
+
+### 8.2 Docker Publish（tag + main）— ✅ success（含 yt-dlp 构建断言）
+
+| 触发 | run | 结果 | job 耗时 | 关键 step |
+|---|---|---|---|---|
+| tag `v1.1.0` | [48715067080](https://github.com/wpcwzy/echoic/actions/runs/48715067080) | ✅ success | **12m02s**（04:41:07Z→04:53:09Z） | Build and push (amd64+arm64) ✅、Verify pullable tag list ✅、make package public ✅ |
+| push `main` | [48715057083](https://github.com/wpcwzy/echoic/actions/runs/48715057083) | ✅ success | **11m50s**（04:41:02Z→04:52:52Z） | 同上（latest/sha 标签） |
+
+- **yt-dlp 构建断言在真实多架构构建中通过**（两 run 日志均可见）：
+  ```
+  #34 [linux/amd64 runtime  7/12] RUN yt-dlp --version
+  #46 [linux/arm64 runtime  7/12] RUN yt-dlp --version
+  ```
+  pip 解析并安装 **yt-dlp 2026.12.6**（`requirements.txt` 行 19），构建日志同时显示 `Successfully installed … yt-dlp-2026.12.6`；
+- 镜像 config history 亦包含该层：`RUN |1 PIP_INDEX_URL=https://pypi.org/simple /bin/sh -c yt-dlp --version # buildkit`；
+- tag run 的 metadata 实际推送 6 个标签（1.1.0/1.1/1/v1.1.0/sha-bcb5583/latest），main run 推送 latest/sha；
+  两 run 均成功，最终 registry 以最后完成的 tag run 为准（§8.3）。
+
+### 8.3 GHCR 匿名多架构 / 标签 / 元数据 — ✅ PASS
+
+匿名 registry API（无任何凭据，`ghcr.io/token` 匿名 token + manifest/config 拉取；本机无 Docker CLI 时等价于 `docker pull` 的 registry 校验）：
+
+| tag | OCI index digest | platforms |
+|---|---|---|
+| `v1.1.0` / `1.1.0` / `1.1` / `1` / `latest` / `sha-bcb5583` | **`sha256:3322c3be89f31d6bce43ffc2972d2808ca49dc21668e35b17709d6de1c48d4c2`**（6 个 tag 同一个 index） | `linux/amd64`、`linux/arm64`、2× `unknown/unknown` attestation |
+
+- 子 manifest（platform manifests）：
+  - amd64: `sha256:d960faa2b2d3f3c092d300fc36f77cd51a70f5edd4e532ce9dcda8899cdc9afb`，
+    config `sha256:93eb89d12a670d3220900a569107f3fc3a79e91cf18fa636903a9687ac2d17eb`；
+  - arm64: `sha256:2e62102f83a7917339dbb4030aa367ac1546a534d687bde454263c802181bac6`，
+    config `sha256:76e5f48dc8a87396a8c91680eb1a4d4a7edecc0f1d73d642953eaa7e5aa5c4c9`；
+  - 2 个 attestation manifest（`vnd.docker.reference.type=attestation-manifest`，各 838 B）。
+- 镜像 labels（amd64/arm64 一致）：`org.opencontainers.image.version=v1.1.0`、
+  `revision=bcb55834bf17b8ba2803c21ef36ce6c4f0216f6e`、`source=https://github.com/wpcwzy/echoic`、
+  `title=Echoic`、`licenses=MIT`、`created=2026-12-11T04:41:23.692Z`；
+- **匿名可拉取**：所有 tag 在无认证情况下可解析 index/manifest/config blob；无需登录 GHCR。
+- 说明：v1.1.0 的 `latest`/`sha-bcb5583` 与语义化 tag **指向同一个 OCI index**（tag run 的 metadata 同时推送了这 6 个
+  标签，最终覆盖了 main run 的 latest/sha），与 v1.0 时“两组不同 digest”不同；对用户更简单一致，均等价于 v1.1.0 镜像。
+
+### 8.4 镜像体积增量（registry 实测，对比 v1.0.4）
+
+| 架构 | v1.0.4（压缩层合计） | v1.1.0（压缩层合计） | 增量 | 层数 |
+|---|---|---|---|---|
+| linux/amd64 | 300,303,838 B（286.39 MiB） | 307,453,005 B（293.21 MiB） | **+7,149,167 B（+6.82 MiB）** | 14 → 15 |
+| linux/arm64 | 295,542,121 B（281.85 MiB） | 301,780,655 B（287.80 MiB） | **+6,238,534 B（+5.95 MiB）** | 14 → 15 |
+
+- 增量符合预期（yt-dlp wheel ~3.2 MB + 依赖与层开销）；镜像体积可由 registry manifest 直接测得，非估算。
+
+### 8.5 发布验收结论
+
+- ✅ CI（backend / frontend / **pgvector-staging**）全绿；
+- ✅ Docker Publish（tag `v1.1.0` + push `main`）全绿，**amd64/arm64 双架构 `RUN yt-dlp --version` 构建断言通过**；
+- ✅ GHCR 6 个 tag 均为 amd64+arm64+attestations 的同一 OCI index，version/revision/source 元数据正确、匿名可拉取；
+- ✅ 镜像体积增量 +6.82 MiB（amd64）/ +5.95 MiB（arm64，压缩层），符合预期；
+- **v1.1.0 发布验收：PASS。**
+
+---
+
+## 附：验证命令（可复现）
+
+```bash
+# CI / Docker Publish 运行
+gh run list --commit bcb5583 --json databaseId,workflowName,status,conclusion
+gh run view 48715057081 --json jobs
+gh run view 48715067080 --log | grep -E "RUN yt-dlp --version|passed"
+
+# GHCR 匿名校验（无需 docker login）
+TOKEN=$(curl -sS "https://ghcr.io/token?scope=repository:wpcwzy/echoic:pull&service=ghcr.io" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+for tag in v1.1.0 1.1.0 1.1 1 latest sha-bcb5583; do
+  curl -sS -o /dev/null -w "$tag -> %{http_code}\n" \
+    -H "Authorization: Bearer $TOKEN" \
+    -H 'Accept: application/vnd.oci.image.index.v1+json' \
+    "https://ghcr.io/v2/wpcwzy/echoic/manifests/$tag"
+done
+# 期望全部 200；digest 一致性可用 docker manifest inspect ghcr.io/wpcwzy/echoic:v1.1.0 检查
+```
+
